@@ -240,5 +240,53 @@ grant execute on function public.bennys_adjust_inventory(text,integer,integer) t
 
 update public.bennys_services set purchase_enabled=true,updated_at=now() where id in ('full-v8','full-v12');
 
+
+-- Agrupa líneas del mismo motor para que una compra/venta mixta no pierda unidades
+-- por la clave idempotente (origen + servicio + tipo de movimiento).
+create or replace function public.bennys_inventory_track_order()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $function$
+declare v_item record; v_type text; v_factor integer; v_actor uuid;
+begin
+  if tg_op='UPDATE' and new.status='cancelled' and old.status is distinct from new.status then
+    v_type:='sale_reversal'; v_factor:=1; v_actor:=auth.uid();
+  elsif new.status='active' and jsonb_typeof(coalesce(new.payload->'items','null'))='array'
+        and (tg_op='INSERT' or old.payload is distinct from new.payload) then
+    v_type:='sale'; v_factor:=-1; v_actor:=new.employee_id;
+  else return new;
+  end if;
+  for v_item in
+    select case item->>'id' when 'full-v8' then 'v8' when 'full-v12' then 'v12' else item->>'id' end as stock_service_id,
+      sum((item->>'qty')::integer)::integer as qty
+    from jsonb_array_elements(coalesce(new.payload->'items','[]'::jsonb)) as items(item)
+    group by 1
+  loop
+    perform public.bennys_apply_inventory_movement(v_item.stock_service_id,v_factor*v_item.qty,v_type,new.id,v_actor);
+  end loop;
+  return new;
+end $function$;
+
+create or replace function public.bennys_inventory_track_expense()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $function$
+declare v_item record; v_type text; v_factor integer;
+begin
+  if tg_op='UPDATE' and old.status='active' and new.status='cancelled' and old.category='Compras' then
+    v_type:='purchase_reversal'; v_factor:=-1;
+  elsif tg_op='INSERT' and new.status='active' and new.category='Compras'
+        and jsonb_typeof(coalesce(new.items,'[]'::jsonb))='array' then
+    v_type:='purchase'; v_factor:=1;
+  else return new;
+  end if;
+  for v_item in
+    select case item->>'id' when 'full-v8' then 'v8' when 'full-v12' then 'v12' else item->>'id' end as stock_service_id,
+      sum((item->>'qty')::integer)::integer as qty
+    from jsonb_array_elements(coalesce(case when v_type='purchase_reversal' then old.items else new.items end,'[]'::jsonb)) as items(item)
+    group by 1
+  loop
+    perform public.bennys_apply_inventory_movement(v_item.stock_service_id,v_factor*v_item.qty,v_type,
+      case when v_type='purchase_reversal' then old.id else new.id end,auth.uid());
+  end loop;
+  return new;
+end $function$;
+
 notify pgrst,'reload schema';
 commit;
