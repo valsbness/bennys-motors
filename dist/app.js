@@ -57,7 +57,7 @@ function renderOrder(){
   $('commission').readOnly=Boolean(cloud?.user&&!cloud.isAdmin);
   $('commission').title=cloud?.user&&!cloud.isAdmin?'Comisión asignada por el administrador':'';
 }
-function renderDraftFields(){for(const [id,key] of Object.entries({'client':'client','discount':'discount','commission':'commission'}))$(id).value=state.draft[key]||(['discount','commission'].includes(key)?0:'');renderConvenios();}
+function renderDraftFields(){if(!state.draft.convenioId){state.draft.discount=0;state.draft.convenioName='';}for(const [id,key] of Object.entries({'client':'client','discount':'discount','commission':'commission'}))$(id).value=state.draft[key]||(['discount','commission'].includes(key)?0:'');renderConvenios();}
 function refresh(){renderServices();renderOrder();renderClientPicker();renderConvenios();if(currentView==='clients')renderClients();$('mechanic-label').textContent=state.settings.mechanic||'Mi taller';$('orders-count').textContent=state.orders.filter(o=>o.status==='active').length;renderCloudStatus();management?.render(currentView);}
 function renderClientPicker(){
   const clients=frequentClients(state.orders),query=clientKey(state.draft.client);
