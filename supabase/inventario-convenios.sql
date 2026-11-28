@@ -178,5 +178,67 @@ end $function$;
 revoke all on function public.bennys_save_convenio(uuid,text,numeric,text,boolean) from public,anon;
 grant execute on function public.bennys_save_convenio(uuid,text,numeric,text,boolean) to authenticated;
 
+
+-- V8 y V12 Full Tuning comparten el inventario del motor base.
+create or replace function public.bennys_inventory_sync_catalog()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $function$
+declare v_stock_service_id text;
+begin
+  v_stock_service_id := case new.id when 'full-v8' then 'v8' when 'full-v12' then 'v12' else new.id end;
+  if new.purchase_enabled then
+    insert into public.bennys_inventory(service_id,quantity) values(v_stock_service_id,0)
+    on conflict(service_id) do nothing;
+  end if;
+  return new;
+end $function$;
+
+create or replace function public.bennys_apply_inventory_movement(
+  p_service_id text,p_delta integer,p_type text,p_source uuid,p_actor uuid
+) returns void language plpgsql security definer set search_path=public,pg_temp as $function$
+declare v_stock_service_id text;
+begin
+  v_stock_service_id := case p_service_id when 'full-v8' then 'v8' when 'full-v12' then 'v12' else p_service_id end;
+  if p_delta=0 or not exists(select 1 from public.bennys_inventory where service_id=v_stock_service_id) then return; end if;
+  if p_source is not null then
+    insert into public.bennys_inventory_movements(service_id,movement_type,quantity_delta,source_id,actor_id)
+    values(v_stock_service_id,p_type,p_delta,p_source,p_actor) on conflict do nothing;
+    if not found then return; end if;
+  else
+    insert into public.bennys_inventory_movements(service_id,movement_type,quantity_delta,actor_id)
+    values(v_stock_service_id,p_type,p_delta,p_actor);
+  end if;
+  update public.bennys_inventory set quantity=quantity+p_delta,updated_at=clock_timestamp()
+  where service_id=v_stock_service_id;
+end $function$;
+revoke all on function public.bennys_apply_inventory_movement(text,integer,text,uuid,uuid) from public,anon,authenticated;
+
+create or replace function public.bennys_adjust_inventory(
+  p_service_id text,p_quantity integer,p_threshold integer default 3
+) returns public.bennys_inventory language plpgsql security definer set search_path=public,pg_temp as $function$
+declare v_row public.bennys_inventory; v_delta integer; v_stock_service_id text;
+begin
+  if not public.bennys_is_admin() then raise exception 'Solo Dirección puede modificar el inventario.'; end if;
+  if p_quantity is null or p_quantity < -9999 or p_quantity > 9999 or p_threshold is null or p_threshold not between 0 and 999 then
+    raise exception 'Cantidad o alerta de stock no válida.';
+  end if;
+  if not exists(select 1 from public.bennys_services where id=p_service_id and purchase_enabled) then
+    raise exception 'Este producto no está habilitado para inventario.';
+  end if;
+  v_stock_service_id := case p_service_id when 'full-v8' then 'v8' when 'full-v12' then 'v12' else p_service_id end;
+  insert into public.bennys_inventory(service_id,quantity) values(v_stock_service_id,0) on conflict(service_id) do nothing;
+  select quantity into v_delta from public.bennys_inventory where service_id=v_stock_service_id for update;
+  update public.bennys_inventory set quantity=p_quantity,low_stock_threshold=p_threshold,updated_at=now()
+  where service_id=v_stock_service_id returning * into v_row;
+  if p_quantity<>v_delta then
+    insert into public.bennys_inventory_movements(service_id,movement_type,quantity_delta,actor_id)
+    values(v_stock_service_id,'adjustment',p_quantity-v_delta,auth.uid());
+  end if;
+  return v_row;
+end $function$;
+revoke all on function public.bennys_adjust_inventory(text,integer,integer) from public,anon;
+grant execute on function public.bennys_adjust_inventory(text,integer,integer) to authenticated;
+
+update public.bennys_services set purchase_enabled=true,updated_at=now() where id in ('full-v8','full-v12');
+
 notify pgrst,'reload schema';
 commit;
