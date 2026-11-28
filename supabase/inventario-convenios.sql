@@ -73,6 +73,7 @@ begin
   update public.bennys_inventory set quantity=quantity+p_delta,updated_at=clock_timestamp()
   where service_id=p_service_id;
 end $function$;
+revoke all on function public.bennys_apply_inventory_movement(text,integer,text,uuid,uuid) from public,anon,authenticated;
 
 create or replace function public.bennys_inventory_track_order()
 returns trigger language plpgsql security definer set search_path=public,pg_temp as $function$
