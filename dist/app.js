@@ -42,7 +42,7 @@ function renderServices(){
   $('service-count').textContent=list.length;
   $('services-grid').innerHTML=list.length?list.map(i=>{
     const selected=state.draft.items.find(x=>x.id===i.id);
-    const stock=inventory.find(row=>row.service_id===i.id),stockText=i.purchaseEnabled?(stock?`Stock: ${stock.quantity}`:'Stock: 0'):'';
+    const stock=inventory.find(row=>row.service_id===i.id),stockLow=stock&&stock.quantity<=stock.low_stock_threshold,stockText=i.purchaseEnabled?(stock?`Stock: ${stock.quantity}${stockLow?' · Avisa a Dirección':''}`:'Stock: 0 · Avisa a Dirección'):' ';
     return `<article class="service-card ${selected?'selected':''}"><div class="service-card-top"><span class="service-icon">${icon(i.icon)}</span><span class="service-category">${esc(CATEGORIES.find(c=>c.id===i.category).label)}</span></div>${selected?`<span class="selected-badge" aria-label="${selected.qty} seleccionados">${selected.qty}</span>`:''}<h3>${esc(i.name)}</h3><p class="service-description">${esc(i.detail)}</p>${stockText?`<span class="stock-chip ${(stock?.quantity??0)<= (stock?.low_stock_threshold??3)?'low':''}">${esc(stockText)}</span>`:''}<div class="service-card-bottom"><div class="service-price">${euro(i.price)}<small>Fábrica: ${euro(i.cost)}</small></div><button class="add-service" data-add="${i.id}" aria-label="Agregar ${esc(i.name)}">${icon('plus')}</button></div></article>`;
   }).join(''):'<div class="empty-search">No encontramos ese servicio. Prueba con otro nombre.</div>';
 }
