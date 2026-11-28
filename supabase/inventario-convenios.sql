@@ -13,6 +13,14 @@ create table if not exists public.bennys_inventory(
 insert into public.bennys_inventory(service_id,quantity)
 select id,0 from public.bennys_services where purchase_enabled
 on conflict(service_id) do nothing;
+create or replace function public.bennys_inventory_sync_catalog()
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $
+begin
+  if new.purchase_enabled then insert into public.bennys_inventory(service_id,quantity) values(new.id,0) on conflict(service_id) do nothing; end if;
+  return new;
+end $;
+drop trigger if exists bennys_inventory_catalog_sync on public.bennys_services;
+create trigger bennys_inventory_catalog_sync after insert or update of purchase_enabled on public.bennys_services for each row execute function public.bennys_inventory_sync_catalog();
 
 create table if not exists public.bennys_inventory_movements(
   id bigint generated always as identity primary key,
@@ -45,7 +53,7 @@ create or replace function public.bennys_apply_inventory_movement(
   p_service_id text,p_delta integer,p_type text,p_source uuid,p_actor uuid
 ) returns void language plpgsql security definer set search_path=public,pg_temp as $$
 begin
-  if p_delta=0 or not exists(select 1 from public.bennys_services where id=p_service_id and purchase_enabled) then return; end if;
+  if p_delta=0 or not exists(select 1 from public.bennys_inventory where service_id=p_service_id) then return; end if;
   insert into public.bennys_inventory(service_id,quantity) values(p_service_id,0) on conflict(service_id) do nothing;
   if p_source is not null then
     insert into public.bennys_inventory_movements(service_id,movement_type,quantity_delta,source_id,actor_id)
