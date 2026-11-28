@@ -14,11 +14,11 @@ insert into public.bennys_inventory(service_id,quantity)
 select id,0 from public.bennys_services where purchase_enabled
 on conflict(service_id) do nothing;
 create or replace function public.bennys_inventory_sync_catalog()
-returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $function$
 begin
   if new.purchase_enabled then insert into public.bennys_inventory(service_id,quantity) values(new.id,0) on conflict(service_id) do nothing; end if;
   return new;
-end $$;
+end $function$;
 drop trigger if exists bennys_inventory_catalog_sync on public.bennys_services;
 create trigger bennys_inventory_catalog_sync after insert or update of purchase_enabled on public.bennys_services for each row execute function public.bennys_inventory_sync_catalog();
 
@@ -51,9 +51,16 @@ for select to authenticated using(public.bennys_is_admin());
 
 create or replace function public.bennys_apply_inventory_movement(
   p_service_id text,p_delta integer,p_type text,p_source uuid,p_actor uuid
-) returns void language plpgsql security definer set search_path=public,pg_temp as $$
+) returns void language plpgsql security definer set search_path=public,pg_temp as $function$
 begin
-  if p_delta=0 or not exists(select 1 from public.bennys_inventory where service_id=p_service_id) then return; end if;
+  if p_delta = 0
+     or not exists (
+       select 1
+       from public.bennys_inventory
+       where service_id = p_service_id
+     ) then
+    return;
+  end if;
   insert into public.bennys_inventory(service_id,quantity) values(p_service_id,0) on conflict(service_id) do nothing;
   if p_source is not null then
     insert into public.bennys_inventory_movements(service_id,movement_type,quantity_delta,source_id,actor_id)
@@ -65,10 +72,10 @@ begin
   end if;
   update public.bennys_inventory set quantity=quantity+p_delta,updated_at=clock_timestamp()
   where service_id=p_service_id;
-end $$;
+end $function$;
 
 create or replace function public.bennys_inventory_track_order()
-returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $function$
 declare v_item jsonb; v_type text; v_factor integer; v_actor uuid;
 begin
   if tg_op='UPDATE' and new.status='cancelled' and old.status is distinct from new.status then
@@ -83,13 +90,13 @@ begin
       v_factor*(v_item->>'qty')::integer,v_type,new.id,v_actor);
   end loop;
   return new;
-end $$;
+end $function$;
 drop trigger if exists bennys_inventory_orders on public.bennys_orders;
 create trigger bennys_inventory_orders after insert or update of payload,status
 on public.bennys_orders for each row execute function public.bennys_inventory_track_order();
 
 create or replace function public.bennys_inventory_track_expense()
-returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $function$
 declare v_item jsonb; v_type text; v_factor integer;
 begin
   if tg_op='UPDATE' and old.status='active' and new.status='cancelled' and old.category='Compras' then
@@ -104,13 +111,13 @@ begin
     end loop;
   end if;
   return new;
-end $$;
+end $function$;
 drop trigger if exists bennys_inventory_expenses on public.bennys_expenses;
 create trigger bennys_inventory_expenses after insert or update of status
 on public.bennys_expenses for each row execute function public.bennys_inventory_track_expense();
 
 create or replace function public.bennys_adjust_inventory(p_service_id text,p_quantity integer,p_threshold integer default 3)
-returns public.bennys_inventory language plpgsql security definer set search_path=public,pg_temp as $$
+returns public.bennys_inventory language plpgsql security definer set search_path=public,pg_temp as $function$
 declare v_row public.bennys_inventory;v_delta integer;
 begin
   if not public.bennys_is_admin() then raise exception 'Solo Dirección puede modificar el inventario.'; end if;
@@ -129,7 +136,7 @@ begin
     values(p_service_id,'adjustment',p_quantity-v_delta,auth.uid());
   end if;
   return v_row;
-end $$;
+end $function$;
 revoke all on function public.bennys_adjust_inventory(text,integer,integer) from public,anon;
 grant execute on function public.bennys_adjust_inventory(text,integer,integer) to authenticated;
 
@@ -150,7 +157,7 @@ for select to authenticated using(public.bennys_is_active() and (visible or publ
 
 create or replace function public.bennys_save_convenio(
   p_id uuid,p_business text,p_discount numeric,p_logo_data text,p_visible boolean
-) returns public.bennys_convenios language plpgsql security definer set search_path=public,pg_temp as $$
+) returns public.bennys_convenios language plpgsql security definer set search_path=public,pg_temp as $function$
 declare v_row public.bennys_convenios;
 begin
   if not public.bennys_is_admin() then raise exception 'Solo Dirección puede administrar convenios.'; end if;
@@ -166,7 +173,7 @@ begin
     logo_data=excluded.logo_data,visible=excluded.visible,updated_at=now()
   returning * into v_row;
   return v_row;
-end $$;
+end $function$;
 revoke all on function public.bennys_save_convenio(uuid,text,numeric,text,boolean) from public,anon;
 grant execute on function public.bennys_save_convenio(uuid,text,numeric,text,boolean) to authenticated;
 
