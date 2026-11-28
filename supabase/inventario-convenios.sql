@@ -14,11 +14,11 @@ insert into public.bennys_inventory(service_id,quantity)
 select id,0 from public.bennys_services where purchase_enabled
 on conflict(service_id) do nothing;
 create or replace function public.bennys_inventory_sync_catalog()
-returns trigger language plpgsql security definer set search_path=public,pg_temp as $
+returns trigger language plpgsql security definer set search_path=public,pg_temp as $$
 begin
   if new.purchase_enabled then insert into public.bennys_inventory(service_id,quantity) values(new.id,0) on conflict(service_id) do nothing; end if;
   return new;
-end $;
+end $$;
 drop trigger if exists bennys_inventory_catalog_sync on public.bennys_services;
 create trigger bennys_inventory_catalog_sync after insert or update of purchase_enabled on public.bennys_services for each row execute function public.bennys_inventory_sync_catalog();
 
