@@ -1,4 +1,5 @@
-function convenioInitials(name){return String(name||'').trim().split(/\\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0].toUpperCase()).join('')||'?';}\nimport {CATALOG,CATEGORIES,PRESETS} from './catalog.js';
+function convenioInitials(name){return String(name||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0].toUpperCase()).join('')||'?';}
+import {CATALOG,CATEGORIES,PRESETS} from './catalog.js';
 import {calculate,addToOrder,euro,receipt,clientKey,frequentClients} from './core.js';
 import {icon,esc,labelTables} from './icons.js';
 import {BennysCloud} from './cloud.js';
