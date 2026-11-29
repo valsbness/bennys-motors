@@ -1,12 +1,9 @@
-/* Benny’s Motors · generado con node build.mjs */
-(()=>{
-// Clave publicable para el navegador. Los permisos se aplican mediante Auth y RLS.
+/* Benny’s Motors · generado con node build.mjs */\n(()=>{\n// Clave publicable para el navegador. Los permisos se aplican mediante Auth y RLS.
 const CLOUD_CONFIG = Object.freeze({
   url: 'https://fittgjvhqaeuctifwocj.supabase.co',
   publishableKey: 'sb_publishable_ICX5toL7FpcnJq6Qitlb0Q_-7Hmv8ZQ'
 });
-
-const CATEGORIES = [
+\nconst CATEGORIES = [
   {id:'all', label:'Todos los servicios', icon:'grid'},
   {id:'taller', label:'Taller', icon:'wrench'},
   {id:'motor', label:'Motor', icon:'engine'},
@@ -47,8 +44,7 @@ const PRESETS = [
   {id:'maintenance', name:'Puesta a punto', detail:'Reparación · Limpieza · Repintar', items:['reparacion','limpieza','pintura'], icon:'wrench'},
   {id:'performance', name:'Street performance', detail:'Rendimiento · Rines · Turbo', items:['rendimiento','ruedas','turbo'], icon:'gauge'}
 ];
-
-const euro = value => String.fromCharCode(36)+new Intl.NumberFormat('en-US',{useGrouping:true,maximumFractionDigits:2,minimumFractionDigits:Math.abs(value-Math.round(value))>0.001?2:0}).format(value);
+\nconst euro = value => String.fromCharCode(36)+new Intl.NumberFormat('en-US',{useGrouping:true,maximumFractionDigits:2,minimumFractionDigits:Math.abs(value-Math.round(value))>0.001?2:0}).format(value);
 const round = n => Math.round((n + Number.EPSILON) * 100) / 100;
 function calculate(items, discountPercent=0, commissionPercent=0) {
   const subtotal=round(items.reduce((n,i)=>n+i.price*i.qty,0));
@@ -96,8 +92,7 @@ function frequentClients(orders) {
   }
   return [...clients.values()].sort((a,b)=>b.visits-a.visits||Date.parse(b.lastVisit)-Date.parse(a.lastVisit)||a.name.localeCompare(b.name,'es'));
 }
-
-
+\n
 const ICONS={
   arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>',
   chevron:'<path d="m9 5 7 7-7 7"/>',
@@ -162,7 +157,7 @@ const labelTables=root=>{
     }
   }
 };
-
+\nimport {round} from './core.js';
 
 function inPeriod(date,period,now=new Date()){
   const value=new Date(date),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -218,7 +213,7 @@ function mechanicReportMetrics(orders,team=[]){
   }
   return [...groups.values()].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'es'));
 }
-
+\nimport {CLOUD_CONFIG} from './config.js';
 
 const orderPayload = row => {
   const {playerId,vehicle,plate,...order}=row.payload||{};
@@ -229,7 +224,7 @@ class BennysCloud {
   constructor(onChange){
     if(!globalThis.supabase?.createClient)throw Error('No se pudo cargar el cliente de Supabase.');
     this.client=globalThis.supabase.createClient(CLOUD_CONFIG.url,CLOUD_CONFIG.publishableKey,{auth:{storageKey:'bennys-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-    this.initialized=false;this.lastSynced=null;this.onChange=onChange;this.user=null;this.profile=null;this.ready=false;this.loading=false;this.error=null;this.version=0;this.proReady=false;this.expenses=[];this.audit=[];this.cashClosings=[];this.cashPayments=[];this.clockReady=false;this.clockStatus=null;this.clockSessions=[];this.weeklyClockTop=[];this.weeklyClockHistory=[];this.weeklyClockReady=false;
+    this.initialized=false;this.lastSynced=null;this.onChange=onChange;this.user=null;this.profile=null;this.ready=false;this.loading=false;this.error=null;this.version=0;this.proReady=false;this.expenses=[];this.audit=[];this.inventory=[];this.convenios=[];this.cashClosings=[];this.cashPayments=[];this.clockReady=false;this.clockStatus=null;this.clockSessions=[];this.weeklyClockTop=[];this.weeklyClockHistory=[];this.weeklyClockReady=false;
     this.client.auth.onAuthStateChange((event,session)=>{
       if(event==='INITIAL_SESSION'||event==='SIGNED_IN'||event==='SIGNED_OUT'||event==='TOKEN_REFRESHED')setTimeout(()=>this.restore(session),0);
     });
@@ -250,7 +245,7 @@ class BennysCloud {
   async rpc(name,args={}){const {data,error}=await this.client.rpc(name,args);if(error)throw error;return Array.isArray(data)&&data.length===1?data[0]:data;}
   async restore(session){
     const user=session?.user||null;this.initialized=true;
-    if(this.user?.id!==user?.id){this.version++;this.profile=null;this.ready=false;this.expenses=[];this.audit=[];this.cashClosings=[];this.cashPayments=[];this.clockReady=false;this.clockStatus=null;this.clockSessions=[];this.weeklyClockTop=[];this.weeklyClockHistory=[];this.weeklyClockReady=false;this.team=[];this.proReady=false;}
+    if(this.user?.id!==user?.id){this.version++;this.profile=null;this.ready=false;this.expenses=[];this.audit=[];this.cashClosings=[];this.cashPayments=[];this.clockReady=false;this.clockStatus=null;this.clockSessions=[];this.weeklyClockTop=[];this.weeklyClockHistory=[];this.weeklyClockReady=false;this.team=[];this.proReady=false;this.inventory=[];this.convenios=[];}
     this.user=user;
     if(!user){this.error=null;this.loading=false;this.onChange({kind:'signedout'});return;}
     await this.load();
@@ -264,10 +259,10 @@ class BennysCloud {
       if(version!==this.version||userId!==this.user?.id)return;
       this.profile=profile;this.error=null;
       if(!profile.active){this.ready=false;this.hasAdmin=await this.rpc('bennys_has_admin');if(version!==this.version||userId!==this.user?.id)return;this.loading=false;this.onChange({kind:'pending'});return;}
-      const [services,orders,team,pro,clock]=await Promise.all([this.pages('bennys_services','id'),this.pages('bennys_orders','created_at'),profile.role==='admin'?this.pages('bennys_profiles','created_at'):Promise.resolve([]),this.loadPro(profile),this.loadClock(profile)]);
+      const [services,orders,team,pro,clock,inventory,convenios]=await Promise.all([this.pages('bennys_services','id'),this.pages('bennys_orders','created_at'),profile.role==='admin'?this.pages('bennys_profiles','created_at'):Promise.resolve([]),this.loadPro(profile),this.loadClock(profile),this.pages('bennys_inventory','service_id').catch(()=>[]),this.pages('bennys_convenios','business').catch(()=>[])]);
       if(version!==this.version||userId!==this.user?.id)return;
       if(services.length!==23)throw Error('El tarifario del taller está incompleto.');
-      this.ready=true;this.loading=false;this.lastSynced=new Date();this.team=team;Object.assign(this,pro,clock);this.onChange({kind:'data',profile,services,orders:orders.map(orderPayload),team,userId});
+      this.ready=true;this.loading=false;this.lastSynced=new Date();this.team=team;this.inventory=inventory;this.convenios=convenios;Object.assign(this,pro,clock);this.onChange({kind:'data',profile,services,orders:orders.map(orderPayload),team,inventory,convenios,userId});
     }catch(error){
       if(version!==this.version||userId!==this.user?.id)return;
       this.ready=false;this.loading=false;this.error=error;this.onChange({kind:'error',error});
@@ -321,8 +316,8 @@ class BennysCloud {
   async claimAdmin(code){await this.rpc('bennys_claim_admin',{p_code:code});await this.load();}
   async createOrder(order){
     if(!this.isActive)throw Error('Inicia sesión con una cuenta activa para registrar el servicio.');
-    // Parámetro vacío para mantener compatibilidad con el SQL ya instalado.
-    const row=await this.rpc('bennys_create_order',{p_id:order.id,p_client:order.client,p_player_id:'',p_items:order.items.map(i=>({id:i.id,qty:i.qty,price:i.price,cost:i.cost})),p_discount:order.discount,p_commission:order.commission,p_payment:order.payment,p_notes:order.notes});
+    const notes=[order.notes,order.convenioName?`Convenio: ${order.convenioName} (${order.discount}% de descuento)`:''].filter(Boolean).join(' · ');
+    const row=await this.rpc('bennys_create_order',{p_id:order.id,p_client:order.client,p_player_id:'',p_items:order.items.map(i=>({id:i.id,qty:i.qty,price:i.price,cost:i.cost})),p_discount:order.discount,p_commission:order.commission,p_payment:order.payment,p_notes:notes});
     return orderPayload(row);
   }
   async cancelOrder(id,reason){return orderPayload(await this.rpc(this.proReady?'bennys_void_order':'bennys_cancel_order',this.proReady?{p_id:id,p_reason:reason}:{p_id:id}));}
@@ -332,11 +327,13 @@ class BennysCloud {
   async closeCash({id,cashAmount,notes=''}){if(!this.isAdmin)throw Error('Solo administración puede cerrar la caja.');return this.rpc('bennys_close_cash',{p_id:id,p_cash_amount:cashAmount,p_notes:notes});}
   async saveService(service){return this.rpc('bennys_update_service',{p_id:service.id,p_cost:service.cost,p_price:service.price});}
   async setServicePurchaseEnabled(id,enabled){if(!this.isAdmin)throw Error('Solo administración puede configurar compras.');return this.rpc('bennys_set_service_purchase_enabled',{p_id:id,p_enabled:Boolean(enabled)});}
+  async adjustInventory(id,quantity,threshold=3){if(!this.isAdmin)throw Error('Solo Dirección puede modificar el inventario.');return this.rpc('bennys_adjust_inventory',{p_service_id:id,p_quantity:quantity,p_threshold:threshold});}
+  async saveConvenio(row){if(!this.isAdmin)throw Error('Solo Dirección puede administrar convenios.');return this.rpc('bennys_save_convenio',{p_id:row.id,p_business:row.business,p_discount:row.discount,p_logo_data:row.logo_data,p_visible:row.visible});}
   async saveEmployee(profile){return this.rpc('bennys_manage_employee',{p_id:profile.id,p_name:profile.display_name,p_role:profile.role,p_active:profile.active,p_commission:profile.commission,p_iban:profile.iban||''});}
   async updateOwnIban(iban){return this.rpc('bennys_update_own_iban',{p_iban:iban});}
   async setClosingPayment(closingId,employeeId,paid){if(!this.isAdmin)throw Error('Solo administración puede actualizar los pagos.');return this.rpc('bennys_set_closing_payment',{p_closing_id:closingId,p_employee_id:employeeId,p_paid:paid});}
 }
-
+\nimport {icon,esc} from './icons.js';
 
 // Módulos del panel de inicio. `span` es el ancho en una cuadrícula de 12 columnas (en pantallas estrechas todos ocupan el ancho completo).
 // El orden de esta lista es el orden original; cada persona puede reordenarlos y su orden se guarda en su cuenta.
@@ -542,7 +539,9 @@ class HomeLayout{
     requestAnimationFrame(tick);
   }
 }
-
+\nimport {euro,round,frequentClients} from './core.js';
+import {inPeriod,salesMetrics,employeeMetrics,revenueSeries} from './operations.js';
+import {esc,icon} from './icons.js';
 
 const stat=(label,value,note,glyph='chart',accent=false)=>`<article class="stat ${accent?'accent':''}"><span class="stat-icon">${icon(glyph)}</span><div class="stat-body"><span class="stat-label">${label}</span><strong>${value}</strong><small>${note}</small></div></article>`;
 const person=name=>`<div class="person-cell"><span class="person-initial">${esc(name.slice(0,1).toUpperCase())}</span><strong>${esc(name)}</strong></div>`;
@@ -632,7 +631,9 @@ class ManagementPanel{
   actor(row){return this.cloud.team.find(p=>p.id===row.actor_id)?.display_name||'Sistema';}
   auditDetail(row){const d=row.details||{};return [d.label,d.client,Number.isFinite(Number(d.amount))&&d.amount!=null?euro(Number(d.amount)):null,d.reason?`Motivo: ${d.reason}`:null,d.oldPrice!=null?`Precio: ${euro(Number(d.oldPrice))} → ${euro(Number(d.price))} · Costo: ${euro(Number(d.oldCost))} → ${euro(Number(d.cost))}`:null,d.role?`Rol: ${d.role==='admin'?'Administrador':'Mecánico'} · ${d.active?'Activo':'Inactivo'} · Comisión: ${Number(d.commission)}%`:null].filter(Boolean).join(' · ')||'Cambio registrado';}
 }
-
+\nimport {euro} from './core.js';
+import {mechanicReportMetrics} from './operations.js';
+import {esc,icon} from './icons.js';
 
 const dayKey=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?'':[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const money=value=>euro(Number(value)||0);
@@ -709,7 +710,7 @@ class CashPanel{
     this.el('cash-close-form').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=document.querySelector('[form="cash-close-form"]');if(button.disabled)return;const data=new FormData(form),amount=Number(data.get('cash_amount')),notes=String(data.get('notes')||'').trim();if(!Number.isFinite(amount)||amount<0||amount>100000000){this.el('cash-close-message').textContent='Escribe un monto válido.';return;}button.disabled=true;try{await this.cloud.closeCash({id:crypto.randomUUID(),cashAmount:amount,notes});await this.cloud.load();this.el('modal').close();this.toast('Cierre guardado. El nuevo período comienza desde $0; el historial permanece guardado.');this.render();}catch(error){this.el('cash-close-message').textContent=this.errorText(error);button.disabled=false;}};
   }
 }
-
+\nimport {esc,icon} from './icons.js';
 
 const duration=seconds=>{
   const total=Math.max(0,Math.floor(Number(seconds)||0)),hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),secs=total%60;
@@ -786,8 +787,7 @@ class ClockPanel{
     catch(error){buttons.forEach(button=>button.disabled=false);this.toast(this.errorText(error));}
   }
 }
-
-// El ambiente (niebla, brasas, murciélagos y el emblema 3D) se puede pausar sin afectar la sincronización ni las ventas.
+\n// El ambiente (niebla, brasas, murciélagos y el emblema 3D) se puede pausar sin afectar la sincronización ni las ventas.
 // La preferencia se guarda en este navegador; prefers-reduced-motion también lo detiene.
 function initAtmosphere(){
   const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -816,8 +816,7 @@ function initAtmosphere(){
   preference.addEventListener('change',render);
   render();
 }
-
-// Emblema 3D del acceso. Es siempre opcional: la imagen estática (renderizada desde el mismo modelo) es la
+\n// Emblema 3D del acceso. Es siempre opcional: la imagen estática (renderizada desde el mismo modelo) es la
 // versión base, y el acceso y el registro de ventas funcionan igual si WebGL no existe, el ambiente está
 // pausado, la carga falla o el equipo es lento. Parámetros de depuración: ?logo=static (solo imagen) y
 // ?logo=3d (permite render por software, útil en pruebas).
@@ -880,7 +879,17 @@ function setAccessVisible(visible){
 function setAccessCalm(value){
   calm=Boolean(value);controller?.setCalm(calm);
 }
-
+\nfunction convenioInitials(name){return String(name||'').trim().split(/\\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0].toUpperCase()).join('')||'?';}\nimport {CATALOG,CATEGORIES,PRESETS} from './catalog.js';
+import {calculate,addToOrder,euro,receipt,clientKey,frequentClients} from './core.js';
+import {icon,esc,labelTables} from './icons.js';
+import {BennysCloud} from './cloud.js';
+import {inPeriod,salesMetrics} from './operations.js';
+import {ManagementPanel} from './management.js';
+import {CashPanel} from './cash.js';
+import {ClockPanel} from './clock.js';
+import {HomeLayout} from './layout.js';
+import {initAtmosphere} from './atmosphere.js';
+import {initBrand,setAccessVisible,setAccessCalm} from './brand.js';
 
 const $=id=>document.getElementById(id);
 initAtmosphere();initBrand();
@@ -893,7 +902,7 @@ const validDraft=d=>d&&Array.isArray(d.items)&&d.items.every(validItem)&&typeof 
 function validState(s){return s?.version===1&&Array.isArray(s.catalog)&&(s.catalog.length===18||s.catalog.length===CATALOG.length)&&CATALOG.every(original=>s.catalog.some(i=>i.id===original.id&&amount(i.price)&&amount(i.cost)))&&Array.isArray(s.orders)&&Number.isSafeInteger(s.next)&&s.next>0&&typeof s.settings?.mechanic==='string'&&percent(s.settings.commission)&&validDraft(s.draft)&&s.orders.every(o=>validDraft(o)&&typeof o.id==='string'&&typeof o.folio==='string'&&Number.isFinite(Date.parse(o.date))&&['subtotal','cost','discount','total','gross','commission','net','units'].every(k=>Number.isFinite(o.totals?.[k]))&&['active','cancelled'].includes(o.status));}
 function sanitizeState(s){const clean={...s,catalog:CATALOG.map(original=>{const saved=s.catalog.find(i=>i.id===original.id);return {...original,...(saved?{price:saved.price,cost:saved.cost}:{})};}),draft:{...s.draft},orders:s.orders.map(o=>({...o}))};for(const row of [clean.draft,...clean.orders]){delete row.vehicle;delete row.plate;delete row.playerId;}return clean;}
 function readState(key){try{const parsed=JSON.parse(localStorage.getItem(key));return validState(parsed)?sanitizeState(parsed):defaultState();}catch{return defaultState();}}
-let state=readState(GUEST_KEY),activeKey=GUEST_KEY,cloud=null,category='all',currentView='dashboard',toastTimer,accountUser=null,management=null,gatePhase='',connectionFailed=false,pendingPresentedUser=null,cashPanel=null,clockPanel=null;
+let state=readState(GUEST_KEY),activeKey=GUEST_KEY,cloud=null,category='all',currentView='dashboard',toastTimer,accountUser=null,management=null,gatePhase='',connectionFailed=false,pendingPresentedUser=null,cashPanel=null,clockPanel=null,inventory=[],convenios=[];
 function toast(message){$('toast').textContent=message;$('toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),4500);}
 function errorText(error){
   const message=error?.message||String(error);
@@ -914,7 +923,8 @@ function renderServices(){
   $('service-count').textContent=list.length;
   $('services-grid').innerHTML=list.length?list.map(i=>{
     const selected=state.draft.items.find(x=>x.id===i.id);
-    return `<article class="service-card ${selected?'selected':''}"><div class="service-card-top"><span class="service-icon">${icon(i.icon)}</span><span class="service-category">${esc(CATEGORIES.find(c=>c.id===i.category).label)}</span></div>${selected?`<span class="selected-badge" aria-label="${selected.qty} seleccionados">${selected.qty}</span>`:''}<h3>${esc(i.name)}</h3><p class="service-description">${esc(i.detail)}</p><div class="service-card-bottom"><div class="service-price">${euro(i.price)}<small>Fábrica: ${euro(i.cost)}</small></div><button class="add-service" data-add="${i.id}" aria-label="Agregar ${esc(i.name)}">${icon('plus')}</button></div></article>`;
+    const stock=inventory.find(row=>row.service_id===(i.id==='full-v8'?'v8':i.id==='full-v12'?'v12':i.id)),stockLow=stock&&stock.quantity<=stock.low_stock_threshold,stockText=i.purchaseEnabled?(stock?`Stock: ${stock.quantity}${stockLow?' · Avisa a Dirección':''}`:'Stock: 0 · Avisa a Dirección') :'';
+    return `<article class="service-card ${selected?'selected':''}"><div class="service-card-top"><span class="service-icon">${icon(i.icon)}</span><span class="service-category">${esc(CATEGORIES.find(c=>c.id===i.category).label)}</span></div>${selected?`<span class="selected-badge" aria-label="${selected.qty} seleccionados">${selected.qty}</span>`:''}<h3>${esc(i.name)}</h3><p class="service-description">${esc(i.detail)}</p>${stockText?`<span class="stock-chip ${(stock?.quantity??0)<= (stock?.low_stock_threshold??3)?'low':''}">${esc(stockText)}</span>`:''}<div class="service-card-bottom"><div class="service-price">${euro(i.price)}<small>Fábrica: ${euro(i.cost)}</small></div><button class="add-service" data-add="${i.id}" aria-label="Agregar ${esc(i.name)}">${icon('plus')}</button></div></article>`;
   }).join(''):'<div class="empty-search">No encontramos ese servicio. Prueba con otro nombre.</div>';
 }
 function renderOrder(){
@@ -928,8 +938,8 @@ function renderOrder(){
   $('commission').readOnly=Boolean(cloud?.user&&!cloud.isAdmin);
   $('commission').title=cloud?.user&&!cloud.isAdmin?'Comisión asignada por el administrador':'';
 }
-function renderDraftFields(){for(const [id,key] of Object.entries({'client':'client','discount':'discount','commission':'commission'}))$(id).value=state.draft[key]||(['discount','commission'].includes(key)?0:'');}
-function refresh(){renderServices();renderOrder();renderClientPicker();if(currentView==='clients')renderClients();$('mechanic-label').textContent=state.settings.mechanic||'Mi taller';$('orders-count').textContent=state.orders.filter(o=>o.status==='active').length;renderCloudStatus();management?.render(currentView);}
+function renderDraftFields(){if(!state.draft.convenioId){state.draft.discount=0;state.draft.convenioName='';}for(const [id,key] of Object.entries({'client':'client','discount':'discount','commission':'commission'}))$(id).value=state.draft[key]||(['discount','commission'].includes(key)?0:'');renderConvenios();}
+function refresh(){renderServices();renderOrder();renderClientPicker();renderConvenios();if(currentView==='clients')renderClients();$('mechanic-label').textContent=state.settings.mechanic||'Mi taller';$('orders-count').textContent=state.orders.filter(o=>o.status==='active').length;renderCloudStatus();management?.render(currentView);}
 function renderClientPicker(){
   const clients=frequentClients(state.orders),query=clientKey(state.draft.client);
   $('client-names').innerHTML=clients.map(c=>`<option value="${esc(c.name)}">${c.visits} ${c.visits===1?'visita':'visitas'}</option>`).join('');
@@ -967,8 +977,10 @@ function confirmAction(title,description,action,label='Continuar'){
 }
 function clearDraft(){state.draft={items:[],client:'',discount:0,commission:Number(state.settings.commission)||0};persist();renderDraftFields();refresh();}
 async function copyText(text){try{await navigator.clipboard.writeText(text);toast('Ticket copiado. Listo para pegar en FiveM.');}catch{modal('Tu ticket de servicio',`<p>Copia el texto para pegarlo en el chat.</p><textarea class="receipt-text" id="manual-copy" style="width:100%;height:310px" readonly>${esc(text)}</textarea>`,`<button class="button secondary" data-close>Cerrar</button>`);$('manual-copy').select();}}
-function openCheckout(){
+function openCheckout(stockConfirmed=false){
   if(!state.draft.items.length)return;
+  const warnings=state.draft.items.map(item=>({item,stock:inventory.find(row=>row.service_id===(item.id==='full-v8'?'v8':item.id==='full-v12'?'v12':item.id))})).filter(x=>state.catalog.find(s=>s.id===x.item.id)?.purchaseEnabled&&(!x.stock||x.stock.quantity<x.item.qty||x.stock.quantity<=x.stock.low_stock_threshold));
+  if(warnings.length&&!stockConfirmed){const lines=warnings.map(x=>`<li><strong>${esc(x.item.name)}</strong>: ${x.stock?`hay ${x.stock.quantity} · se intentan vender ${x.item.qty}`:'no hay existencias registradas'}.</li>`).join('');modal('⚠️ Atención: revisa el inventario',`<div class="stock-warning"><strong>Antes de cobrar, confirma las existencias.</strong><p>Uno o más productos están agotados o tienen pocas unidades. Podrías comprometer una pieza que el taller no tiene disponible.</p><ul>${lines}</ul><p>Si ya verificaste la disponibilidad o tienes autorización, puedes continuar con la factura.</p></div>`,`<button class="button secondary" data-close>Volver a revisar</button><button class="button danger" id="continue-without-stock">Continuar de todos modos</button>`);$('continue-without-stock').onclick=()=>{$('modal').close();openCheckout(true);};return;}
   if(!cloud?.isActive){openAccount();return;}
   const t=snapshot().totals;
   modal('Confirmar venta',`<div class="checkout-summary"><span>${t.units} servicios · Total a cobrar</span><strong>${euro(t.total)}</strong></div>${t.net<0?'<div class="notice">El descuento deja esta orden con pérdida. Revisa el importe antes de registrar.</div>':''}<form id="checkout-form"><label>Cliente *<input name="client" maxlength="80" value="${esc(state.draft.client)}" required list="client-names" autocomplete="off" placeholder="Nombre del cliente"></label><label>Método de pago<select name="payment"><option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option></select></label><label>Notas del trabajo<textarea name="notes" maxlength="500" rows="2" placeholder="Piezas instaladas, observaciones…"></textarea></label><p class="modal-hint">El servicio quedará guardado en el taller. Verifica el pago dentro del juego antes de confirmar.</p><div class="form-message" id="checkout-message" role="alert"></div></form>`,`<button class="button secondary" data-close>Volver</button><button class="button primary" type="submit" form="checkout-form">${icon('check')}Confirmar y registrar</button>`);
@@ -1004,9 +1016,13 @@ function openDetail(id){
 }
 function renderPrices(){
   const writable=Boolean(cloud?.isAdmin);$('restore-prices').disabled=!writable;
-  $('price-table').innerHTML=`<table><thead><tr><th>Servicio en tablet / Tienda</th><th>Costo fábrica ($)</th><th>Precio venta ($)</th><th>Ganancia base</th><th>Compra</th></tr></thead><tbody>${CATEGORIES.filter(c=>c.id!=='all').map(c=>`<tr class="table-category"><td colspan="5">${esc(c.label)}</td></tr>${state.catalog.filter(i=>i.category===c.id).map(i=>`<tr><td><strong>${esc(i.name)}</strong><small>${esc(i.shop)}</small></td><td><label class="sr-only" for="cost-${i.id}">Costo de ${esc(i.name)}</label><input class="price-input" id="cost-${i.id}" type="number" min="0" max="100000000" step="0.01" value="${i.cost}" data-price="${i.id}" data-field="cost" ${writable?'':'readonly'}></td><td><label class="sr-only" for="price-${i.id}">Precio de ${esc(i.name)}</label><input class="price-input" id="price-${i.id}" type="number" min="0" max="100000000" step="0.01" value="${i.price}" data-price="${i.id}" data-field="price" ${writable?'':'readonly'}></td><td class="margin-price" id="margin-${i.id}">${euro(i.price-i.cost)}</td><td><label class="purchase-toggle"><input type="checkbox" data-purchase-enabled="${i.id}" ${i.purchaseEnabled?'checked':''} ${writable?'':'disabled'}><span>${i.purchaseEnabled?'Habilitado':'No'}</span></label></td></tr>`).join('')}`).join('')}</tbody></table>`;
+  $('price-table').innerHTML=`<table><thead><tr><th>Servicio en tablet / Tienda</th><th>Costo fábrica ($)</th><th>Precio venta ($)</th><th>Ganancia base</th><th>Compra</th><th>Existencias</th></tr></thead><tbody>${CATEGORIES.filter(c=>c.id!=='all').map(c=>`<tr class="table-category"><td colspan="6">${esc(c.label)}</td></tr>${state.catalog.filter(i=>i.category===c.id).map(i=>{const stock=inventory.find(row=>row.service_id===(i.id==='full-v8'?'v8':i.id==='full-v12'?'v12':i.id));return `<tr><td><strong>${esc(i.name)}</strong><small>${esc(i.shop)}</small></td><td><label class="sr-only" for="cost-${i.id}">Costo de ${esc(i.name)}</label><input class="price-input" id="cost-${i.id}" type="number" min="0" max="100000000" step="0.01" value="${i.cost}" data-price="${i.id}" data-field="cost" ${writable?'':'readonly'}></td><td><label class="sr-only" for="price-${i.id}">Precio de ${esc(i.name)}</label><input class="price-input" id="price-${i.id}" type="number" min="0" max="100000000" step="0.01" value="${i.price}" data-price="${i.id}" data-field="price" ${writable?'':'readonly'}></td><td class="margin-price" id="margin-${i.id}">${euro(i.price-i.cost)}</td><td><label class="purchase-toggle"><input type="checkbox" data-purchase-enabled="${i.id}" ${i.purchaseEnabled?'checked':''} ${writable?'':'disabled'}><span>${i.purchaseEnabled?'Habilitado':'No'}</span></label></td><td>${i.purchaseEnabled?`<strong>${stock?.quantity??0}</strong>${writable?` <button class="row-button" data-stock-adjust="${i.id}">Corregir</button>`:''}`:'—'}</td></tr>`;}).join('')}`).join('')}</tbody></table>`;
 }
 function renderSummary(){management?.commissions();}
+function renderConvenios(){const picker=$('convenio-picker');if(!picker)return;const selected=state.draft.convenioId;picker.innerHTML=`<div class="convenio-head"><span>Convenios</span>${cloud?.isAdmin?'<button type="button" class="text-button" id="manage-convenios">Administrar</button>':''}</div><div class="convenio-buttons">${convenios.filter(c=>c.visible).map(c=>`<button type="button" class="convenio-button ${selected===c.id?'active':''}" data-convenio="${c.id}" aria-pressed="${selected===c.id}">${c.logo_data?`<img src="${c.logo_data}" alt=""/>`:`<span class="convenio-initials" aria-hidden="true">${convenioInitials(c.business)}</span>`}<span>${esc(c.business)}</span><small>${Number(c.discount)}% OFF</small></button>`).join('')}${selected?'<button type="button" class="convenio-clear" data-convenio-clear>Sin convenio</button>':''}</div>`;}
+function adjustStock(id){if(!cloud?.isAdmin)return;const item=state.catalog.find(s=>s.id===id),stock=inventory.find(s=>s.service_id===(id==='full-v8'?'v8':id==='full-v12'?'v12':id));if(!item)return;modal('Corregir inventario',`<form id="stock-adjust-form"><p class="modal-hint">${esc(item.name)} · Existencias actuales: <strong>${stock?.quantity??0}</strong>. Puedes corregir el número directamente; no es obligatorio explicar el motivo.</p><label>Existencias actuales<input name="quantity" type="number" min="-9999" max="9999" step="1" value="${stock?.quantity??0}" required></label><label>Avisar cuando queden<input name="threshold" type="number" min="0" max="999" step="1" value="${stock?.low_stock_threshold??3}" required></label><div id="stock-adjust-message" class="form-message" role="alert"></div></form>`,`<button class="button secondary" data-close>Cancelar</button><button class="button primary" type="submit" form="stock-adjust-form">Guardar existencias</button>`);$('stock-adjust-form').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,values=new FormData(form),button=document.querySelector('[form="stock-adjust-form"]');button.disabled=true;try{const saved=await cloud.adjustInventory(id,Number(values.get('quantity')),Number(values.get('threshold')));inventory=inventory.filter(s=>s.service_id!==id);inventory.push(saved);$('modal').close();renderPrices();renderServices();toast('Inventario corregido.');}catch(error){$('stock-adjust-message').textContent=errorText(error);button.disabled=false;}};}
+function manageConvenios(){if(!cloud?.isAdmin)return;const rows=convenios.map(c=>`<div class="convenio-admin-row">${c.logo_data?`<img src="${c.logo_data}" alt=""/>`:`<span class="convenio-initials admin" aria-hidden="true">${convenioInitials(c.business)}</span>`}<div><strong>${esc(c.business)}</strong><small>${Number(c.discount)}% · ${c.visible?'Visible':'Oculto'}</small></div><button class="row-button" data-edit-convenio="${c.id}">Editar</button><button class="row-button" data-toggle-convenio="${c.id}">${c.visible?'Ocultar':'Mostrar'}</button></div>`).join('');modal('Administrar convenios',`<p class="modal-hint">Los convenios visibles aparecen como botones en cada factura. Los ocultos se conservan y no pueden seleccionarse.</p><div class="convenio-admin-list">${rows||'<p class="muted">Aún no hay convenios registrados.</p>'}</div>`,`<button class="button secondary" data-close>Cerrar</button><button class="button primary" id="add-convenio">${icon('plus')}Agregar convenio</button>`);$('add-convenio').onclick=()=>editConvenio();$('modal-content').onclick=async e=>{const edit=e.target.closest('[data-edit-convenio]'),toggle=e.target.closest('[data-toggle-convenio]');if(edit)editConvenio(edit.dataset.editConvenio);if(toggle){const row=convenios.find(c=>c.id===toggle.dataset.toggleConvenio);if(!row)return;try{await cloud.saveConvenio({...row,visible:!row.visible});await cloud.load();manageConvenios();}catch(error){toast(errorText(error));}}};}
+function editConvenio(id){if(!cloud?.isAdmin)return;const current=convenios.find(c=>c.id===id),logo=current?.logo_data||'';modal(current?'Editar convenio':'Agregar convenio',`<form id="convenio-form"><label>Negocio<input name="business" maxlength="70" required value="${esc(current?.business||'')}" placeholder="Nombre del negocio"></label><label>Descuento (%)<input name="discount" type="number" min="0" max="100" step="0.01" required value="${Number(current?.discount||0)}"></label><label>Logo del convenio (PNG)<input name="logo" type="file" accept="image/png"></label><div class="logo-preview">${logo?`<img id="convenio-logo-preview" src="${logo}" alt="Vista previa del logo">`:'<img id="convenio-logo-preview" alt="Vista previa del logo" hidden>'}</div><input type="hidden" name="logo_data" value="${logo}"><label class="checkbox-line"><input name="visible" type="checkbox" ${current?.visible!==false?'checked':''}> Visible para los mecánicos</label><div id="convenio-message" class="form-message" role="alert"></div></form>`,`<button class="button secondary" data-close>Cancelar</button><button class="button primary" type="submit" form="convenio-form">Guardar convenio</button>`);const form=$('convenio-form');form.elements.logo.onchange=async()=>{const file=form.elements.logo.files[0];if(!file)return;if(file.type!=='image/png'||file.size>400000){$('convenio-message').textContent='Sube un PNG de hasta 400 KB.';form.elements.logo.value='';return;}try{const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=reject;reader.onload=()=>{const img=new Image();img.onload=()=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const ctx=canvas.getContext('2d'),scale=Math.min(220/img.width,220/img.height),w=img.width*scale,h=img.height*scale;ctx.drawImage(img,(256-w)/2,(256-h)/2,w,h);resolve(canvas.toDataURL('image/png'));};img.onerror=reject;img.src=reader.result;};reader.readAsDataURL(file);});form.elements.logo_data.value=data;$('convenio-logo-preview').src=data;$('convenio-logo-preview').hidden=false;$('convenio-message').textContent='Logo ajustado a 256 × 256 px.';}catch{$('convenio-message').textContent='No se pudo procesar el PNG.';}};form.onsubmit=async e=>{e.preventDefault();const values=new FormData(form),logoData=String(values.get('logo_data')||'');const button=document.querySelector('[form="convenio-form"]');button.disabled=true;try{await cloud.saveConvenio({id:id||crypto.randomUUID(),business:String(values.get('business')).trim(),discount:Number(values.get('discount')),logo_data:logoData,visible:form.elements.visible.checked});await cloud.load();manageConvenios();}catch(error){$('convenio-message').textContent=errorText(error);button.disabled=false;}};}
 function download(name,body,type){const blob=new Blob([body],{type}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function csvCell(value){const text=String(value??'');return '"'+(/^[\s]*[=+@-]/.test(text)?"'"+text:text).replace(/"/g,'""')+'"';}
 function exportCsv(){const rows=[['Folio','Fecha UTC','Cliente','Mecánico','Pago','Subtotal EUR','Descuento EUR','Total EUR','Costo EUR','Comisión EUR','Ganancia EUR','Estado','Motivo de anulación'],...filteredOrders().map(o=>[o.folio,o.date,o.client,o.mechanic,o.payment,o.totals.subtotal,o.totals.discount,o.totals.total,o.totals.cost,o.totals.commission,o.totals.net,o.status==='active'?'Cobrado':'Anulado',o.cancellationReason||''])];download('bennys-ordenes.csv','\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');toast('Historial exportado con los filtros actuales.');}
@@ -1060,6 +1076,7 @@ function cloudChanged(event){
     pendingPresentedUser=null;if(!cloud.isAdmin&&['finance','team','audit','cash'].includes(currentView))setView('dashboard');
     const newAccount=accountUser!==event.userId;if(newAccount){const guestDraft={...state.draft,items:state.draft.items.map(i=>({...i}))};accountUser=event.userId;activeKey='bennys-motors-v2:'+event.userId;state=readState(activeKey);if(!state.draft.items.length&&!state.draft.client)state.draft=guestDraft;}
     state.catalog=CATALOG.map(original=>{const service=event.services.find(i=>i.id===original.id);return {...original,price:Number(service.price),cost:Number(service.cost),purchaseEnabled:Boolean(service.purchase_enabled)};});
+    inventory=event.inventory||[];convenios=event.convenios||[];
     state.orders=event.orders;state.settings={mechanic:event.profile.display_name,commission:Number(event.profile.commission)};
     if(!cloud.isAdmin||!state.draft.items.length)state.draft.commission=Number(event.profile.commission);
     persist();renderDraftFields();refresh();
@@ -1130,7 +1147,7 @@ $('services-grid').onclick=e=>{const button=e.target.closest('[data-add]');if(bu
 $('categories').onclick=e=>{const button=e.target.closest('[data-category]');if(!button)return;category=button.dataset.category;document.querySelectorAll('[data-category]').forEach(c=>{c.classList.toggle('active',c===button);c.setAttribute('aria-pressed',String(c===button));});renderServices();$('services-grid').classList.remove('stagger');void $('services-grid').offsetWidth;$('services-grid').classList.add('stagger');};
 $('service-search').oninput=renderServices;
 for(const [id,key] of Object.entries({'client':'client'}))$(id).oninput=e=>{state.draft[key]=e.target.value;persist();renderClientPicker();};
-for(const key of ['discount','commission']){$(key).oninput=e=>{if(key==='commission'&&cloud?.user&&!cloud.isAdmin){e.target.value=state.draft.commission;return;}const value=Number(e.target.value);state.draft[key]=Math.max(0,Math.min(100,Number.isFinite(value)?value:0));persist();renderOrder();};$(key).onblur=()=>$(key).value=state.draft[key];}
+for(const key of ['discount','commission']){$(key).oninput=e=>{if(key==='discount'&&state.draft.convenioId)return;if(key==='commission'&&cloud?.user&&!cloud.isAdmin){e.target.value=state.draft.commission;return;}const value=Number(e.target.value);state.draft[key]=Math.max(0,Math.min(100,Number.isFinite(value)?value:0));persist();renderOrder();};$(key).onblur=()=>$(key).value=state.draft[key];}
 $('order-items').onclick=e=>{const remove=e.target.closest('[data-remove]'),quantity=e.target.closest('[data-qty]');if(remove)state.draft.items=state.draft.items.filter(i=>i.id!==remove.dataset.remove);else if(quantity){const item=state.draft.items.find(i=>i.id===quantity.dataset.qty);if(!item)return;const value=item.qty+Number(quantity.dataset.delta);if(value<1)state.draft.items=state.draft.items.filter(i=>i.id!==item.id);else item.qty=Math.min(item.exclusive?1:999,value);}else return;persist();refresh();};
 $('order-items').onchange=e=>{const input=e.target.closest('[data-quantity]');if(!input)return;const item=state.draft.items.find(i=>i.id===input.dataset.quantity),value=Number(input.value);if(!item)return;if(!Number.isInteger(value)||value<1||value>999){toast('La cantidad debe ser un entero entre 1 y 999.');renderOrder();return;}item.qty=item.exclusive?1:value;persist();refresh();};
 $('new-order').onclick=()=>{if(state.draft.items.length||state.draft.client)confirmAction('Empezar una nueva orden','Se vaciará la cotización actual. Las órdenes registradas seguirán en el historial.',clearDraft,'Nueva orden');else{clearDraft();$('client').focus();}};
@@ -1147,11 +1164,12 @@ document.addEventListener('click',e=>{const detail=e.target.closest('[data-detai
 $('client-search').oninput=renderClients;$('show-clients').onclick=()=>setView('clients');
 $('filters-toggle').onclick=()=>{const open=$('orders-filters').classList.toggle('filters-open');$('filters-toggle').setAttribute('aria-expanded',String(open));};
 $('order-search').oninput=renderOrders;for(const id of ['order-period','order-status-filter','order-payment','order-employee'])$(id).onchange=renderOrders;$('summary-period').onchange=renderSummary;$('dashboard-period').onchange=()=>management.dashboard();$('finance-period').onchange=()=>management.finance();$('audit-period').onchange=()=>management.audit();$('audit-search').oninput=()=>management.audit();$('new-expense').onclick=()=>management.newExpense();$('export-commissions').onclick=()=>management.exportCommissions();$('menu-toggle').onclick=()=>{document.body.classList.add('menu-animated');const open=document.body.classList.toggle('menu-open');$('menu-toggle').setAttribute('aria-expanded',String(open));};$('nav-backdrop').onclick=closeMenu;$('export-orders').onclick=exportCsv;
+$('price-table').onclick=e=>{const button=e.target.closest('[data-stock-adjust]');if(button)adjustStock(button.dataset.stockAdjust);};
+$('convenio-picker').onclick=e=>{const manage=e.target.closest('#manage-convenios'),button=e.target.closest('[data-convenio]'),clear=e.target.closest('[data-convenio-clear]');if(manage)manageConvenios();else if(button){const c=convenios.find(x=>x.id===button.dataset.convenio);if(!c)return;state.draft.convenioId=c.id;state.draft.convenioName=c.business;state.draft.discount=Number(c.discount);persist();renderDraftFields();renderOrder();}else if(clear){state.draft.convenioId=null;state.draft.convenioName='';state.draft.discount=0;persist();renderDraftFields();renderOrder();}};
 $('price-table').onchange=async e=>{const toggle=e.target.closest('[data-purchase-enabled]');if(toggle){const item=state.catalog.find(i=>i.id===toggle.dataset.purchaseEnabled);if(!cloud?.isAdmin||!item)return;toggle.disabled=true;try{const saved=await cloud.setServicePurchaseEnabled(item.id,toggle.checked);item.purchaseEnabled=Boolean(saved.purchase_enabled);toggle.checked=item.purchaseEnabled;toggle.nextElementSibling.textContent=item.purchaseEnabled?'Habilitado':'No';toast(item.purchaseEnabled?'Producto habilitado para compras.':'Producto excluido de compras.');}catch(error){toggle.checked=item.purchaseEnabled;toast(errorText(error));}finally{if(toggle.isConnected)toggle.disabled=false;}return;}const input=e.target.closest('[data-price]');if(!input)return;const item=state.catalog.find(i=>i.id===input.dataset.price),value=Number(input.value);if(!cloud?.isAdmin||!input.value.trim()||!Number.isFinite(value)||value<0||value>100000000){input.value=item[input.dataset.field];toast('Solo el administrador puede guardar tarifas válidas.');return;}input.disabled=true;try{const saved=await cloud.saveService({...item,[input.dataset.field]:Math.round(value*100)/100});item.cost=Number(saved.cost);item.price=Number(saved.price);persist();$('margin-'+item.id).textContent=euro(item.price-item.cost);renderServices();toast('Tarifa guardada para todo el taller.');}catch(error){input.value=item[input.dataset.field];toast(errorText(error));}finally{if(input.isConnected)input.disabled=false;}};
 $('restore-prices').onclick=()=>{if(!cloud?.isAdmin)return;confirmAction('Restaurar el tarifario original','Se recuperarán los precios originales de los 23 servicios del taller. Las órdenes registradas conservarán sus importes.',async()=>{let saved=0;try{for(const service of CATALOG){await cloud.saveService(service);saved++;}await cloud.load();renderPrices();toast('Tarifario original restaurado.');}catch(error){await cloud.load();renderPrices();throw Error(`${saved} tarifas restauradas. ${errorText(error)}`);}},'Restaurar tarifas');};
 $('mobile-ticket').onclick=()=>document.querySelector('.order-panel').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});
 document.addEventListener('keydown',e=>{if(cloud?.isActive&&e.key==='/'&&!$('modal').open&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();setView('calculator');$('service-search').focus();}});
 const hash=location.hash.slice(1);setView(['dashboard','calculator','orders','clients','catalog','summary','cash','clock'].includes(hash)?hash:'dashboard');
 try{cloud=new BennysCloud(cloudChanged);renderCloudStatus();}catch(error){connectionFailed=true;renderCloudStatus();authMessage(errorText(error),'error');}
-
-})();
+\n})();\n
