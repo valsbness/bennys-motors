@@ -1,9 +1,12 @@
-/* Benny’s Motors · generado con node build.mjs */\n(()=>{\n// Clave publicable para el navegador. Los permisos se aplican mediante Auth y RLS.
+/* Benny’s Motors · generado con node build.mjs */
+(()=>{
+// Clave publicable para el navegador. Los permisos se aplican mediante Auth y RLS.
 const CLOUD_CONFIG = Object.freeze({
   url: 'https://fittgjvhqaeuctifwocj.supabase.co',
   publishableKey: 'sb_publishable_ICX5toL7FpcnJq6Qitlb0Q_-7Hmv8ZQ'
 });
-\nconst CATEGORIES = [
+
+const CATEGORIES = [
   {id:'all', label:'Todos los servicios', icon:'grid'},
   {id:'taller', label:'Taller', icon:'wrench'},
   {id:'motor', label:'Motor', icon:'engine'},
@@ -44,7 +47,8 @@ const PRESETS = [
   {id:'maintenance', name:'Puesta a punto', detail:'Reparación · Limpieza · Repintar', items:['reparacion','limpieza','pintura'], icon:'wrench'},
   {id:'performance', name:'Street performance', detail:'Rendimiento · Rines · Turbo', items:['rendimiento','ruedas','turbo'], icon:'gauge'}
 ];
-\nconst euro = value => String.fromCharCode(36)+new Intl.NumberFormat('en-US',{useGrouping:true,maximumFractionDigits:2,minimumFractionDigits:Math.abs(value-Math.round(value))>0.001?2:0}).format(value);
+
+const euro = value => String.fromCharCode(36)+new Intl.NumberFormat('en-US',{useGrouping:true,maximumFractionDigits:2,minimumFractionDigits:Math.abs(value-Math.round(value))>0.001?2:0}).format(value);
 const round = n => Math.round((n + Number.EPSILON) * 100) / 100;
 function calculate(items, discountPercent=0, commissionPercent=0) {
   const subtotal=round(items.reduce((n,i)=>n+i.price*i.qty,0));
@@ -92,7 +96,8 @@ function frequentClients(orders) {
   }
   return [...clients.values()].sort((a,b)=>b.visits-a.visits||Date.parse(b.lastVisit)-Date.parse(a.lastVisit)||a.name.localeCompare(b.name,'es'));
 }
-\n
+
+
 const ICONS={
   arrow:'<path d="M4 12h16m-6-6 6 6-6 6"/>',
   chevron:'<path d="m9 5 7 7-7 7"/>',
@@ -157,7 +162,7 @@ const labelTables=root=>{
     }
   }
 };
-\nimport {round} from './core.js';
+
 
 function inPeriod(date,period,now=new Date()){
   const value=new Date(date),start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -213,7 +218,7 @@ function mechanicReportMetrics(orders,team=[]){
   }
   return [...groups.values()].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'es'));
 }
-\nimport {CLOUD_CONFIG} from './config.js';
+
 
 const orderPayload = row => {
   const {playerId,vehicle,plate,...order}=row.payload||{};
@@ -333,7 +338,7 @@ class BennysCloud {
   async updateOwnIban(iban){return this.rpc('bennys_update_own_iban',{p_iban:iban});}
   async setClosingPayment(closingId,employeeId,paid){if(!this.isAdmin)throw Error('Solo administración puede actualizar los pagos.');return this.rpc('bennys_set_closing_payment',{p_closing_id:closingId,p_employee_id:employeeId,p_paid:paid});}
 }
-\nimport {icon,esc} from './icons.js';
+
 
 // Módulos del panel de inicio. `span` es el ancho en una cuadrícula de 12 columnas (en pantallas estrechas todos ocupan el ancho completo).
 // El orden de esta lista es el orden original; cada persona puede reordenarlos y su orden se guarda en su cuenta.
@@ -539,9 +544,7 @@ class HomeLayout{
     requestAnimationFrame(tick);
   }
 }
-\nimport {euro,round,frequentClients} from './core.js';
-import {inPeriod,salesMetrics,employeeMetrics,revenueSeries} from './operations.js';
-import {esc,icon} from './icons.js';
+
 
 const stat=(label,value,note,glyph='chart',accent=false)=>`<article class="stat ${accent?'accent':''}"><span class="stat-icon">${icon(glyph)}</span><div class="stat-body"><span class="stat-label">${label}</span><strong>${value}</strong><small>${note}</small></div></article>`;
 const person=name=>`<div class="person-cell"><span class="person-initial">${esc(name.slice(0,1).toUpperCase())}</span><strong>${esc(name)}</strong></div>`;
@@ -631,9 +634,7 @@ class ManagementPanel{
   actor(row){return this.cloud.team.find(p=>p.id===row.actor_id)?.display_name||'Sistema';}
   auditDetail(row){const d=row.details||{};return [d.label,d.client,Number.isFinite(Number(d.amount))&&d.amount!=null?euro(Number(d.amount)):null,d.reason?`Motivo: ${d.reason}`:null,d.oldPrice!=null?`Precio: ${euro(Number(d.oldPrice))} → ${euro(Number(d.price))} · Costo: ${euro(Number(d.oldCost))} → ${euro(Number(d.cost))}`:null,d.role?`Rol: ${d.role==='admin'?'Administrador':'Mecánico'} · ${d.active?'Activo':'Inactivo'} · Comisión: ${Number(d.commission)}%`:null].filter(Boolean).join(' · ')||'Cambio registrado';}
 }
-\nimport {euro} from './core.js';
-import {mechanicReportMetrics} from './operations.js';
-import {esc,icon} from './icons.js';
+
 
 const dayKey=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?'':[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const money=value=>euro(Number(value)||0);
@@ -710,7 +711,7 @@ class CashPanel{
     this.el('cash-close-form').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=document.querySelector('[form="cash-close-form"]');if(button.disabled)return;const data=new FormData(form),amount=Number(data.get('cash_amount')),notes=String(data.get('notes')||'').trim();if(!Number.isFinite(amount)||amount<0||amount>100000000){this.el('cash-close-message').textContent='Escribe un monto válido.';return;}button.disabled=true;try{await this.cloud.closeCash({id:crypto.randomUUID(),cashAmount:amount,notes});await this.cloud.load();this.el('modal').close();this.toast('Cierre guardado. El nuevo período comienza desde $0; el historial permanece guardado.');this.render();}catch(error){this.el('cash-close-message').textContent=this.errorText(error);button.disabled=false;}};
   }
 }
-\nimport {esc,icon} from './icons.js';
+
 
 const duration=seconds=>{
   const total=Math.max(0,Math.floor(Number(seconds)||0)),hours=Math.floor(total/3600),minutes=Math.floor(total%3600/60),secs=total%60;
@@ -787,7 +788,8 @@ class ClockPanel{
     catch(error){buttons.forEach(button=>button.disabled=false);this.toast(this.errorText(error));}
   }
 }
-\n// El ambiente (niebla, brasas, murciélagos y el emblema 3D) se puede pausar sin afectar la sincronización ni las ventas.
+
+// El ambiente (niebla, brasas, murciélagos y el emblema 3D) se puede pausar sin afectar la sincronización ni las ventas.
 // La preferencia se guarda en este navegador; prefers-reduced-motion también lo detiene.
 function initAtmosphere(){
   const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -816,7 +818,8 @@ function initAtmosphere(){
   preference.addEventListener('change',render);
   render();
 }
-\n// Emblema 3D del acceso. Es siempre opcional: la imagen estática (renderizada desde el mismo modelo) es la
+
+// Emblema 3D del acceso. Es siempre opcional: la imagen estática (renderizada desde el mismo modelo) es la
 // versión base, y el acceso y el registro de ventas funcionan igual si WebGL no existe, el ambiente está
 // pausado, la carga falla o el equipo es lento. Parámetros de depuración: ?logo=static (solo imagen) y
 // ?logo=3d (permite render por software, útil en pruebas).
@@ -879,17 +882,8 @@ function setAccessVisible(visible){
 function setAccessCalm(value){
   calm=Boolean(value);controller?.setCalm(calm);
 }
-\nfunction convenioInitials(name){return String(name||'').trim().split(/\\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0].toUpperCase()).join('')||'?';}\nimport {CATALOG,CATEGORIES,PRESETS} from './catalog.js';
-import {calculate,addToOrder,euro,receipt,clientKey,frequentClients} from './core.js';
-import {icon,esc,labelTables} from './icons.js';
-import {BennysCloud} from './cloud.js';
-import {inPeriod,salesMetrics} from './operations.js';
-import {ManagementPanel} from './management.js';
-import {CashPanel} from './cash.js';
-import {ClockPanel} from './clock.js';
-import {HomeLayout} from './layout.js';
-import {initAtmosphere} from './atmosphere.js';
-import {initBrand,setAccessVisible,setAccessCalm} from './brand.js';
+
+function convenioInitials(name){return String(name||'').trim().split(/\\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0].toUpperCase()).join('')||'?';}\nimport {CATALOG,CATEGORIES,PRESETS} from './catalog.js';
 
 const $=id=>document.getElementById(id);
 initAtmosphere();initBrand();
@@ -1172,4 +1166,5 @@ $('mobile-ticket').onclick=()=>document.querySelector('.order-panel').scrollInto
 document.addEventListener('keydown',e=>{if(cloud?.isActive&&e.key==='/'&&!$('modal').open&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();setView('calculator');$('service-search').focus();}});
 const hash=location.hash.slice(1);setView(['dashboard','calculator','orders','clients','catalog','summary','cash','clock'].includes(hash)?hash:'dashboard');
 try{cloud=new BennysCloud(cloudChanged);renderCloudStatus();}catch(error){connectionFailed=true;renderCloudStatus();authMessage(errorText(error),'error');}
-\n})();\n
+
+})();
