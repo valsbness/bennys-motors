@@ -883,7 +883,7 @@ function setAccessCalm(value){
   calm=Boolean(value);controller?.setCalm(calm);
 }
 
-function convenioInitials(name){return String(name||'').trim().split(/\\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0].toUpperCase()).join('')||'?';}\nimport {CATALOG,CATEGORIES,PRESETS} from './catalog.js';
+function convenioInitials(name){return String(name||'').trim().split(/\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0].toUpperCase()).join('')||'?';}
 
 const $=id=>document.getElementById(id);
 initAtmosphere();initBrand();
