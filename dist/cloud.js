@@ -97,6 +97,7 @@ export class BennysCloud {
   async signIn(username,password){const data=await this.staff('login',{username,password});if(!data?.session?.access_token||!data?.session?.refresh_token)throw Error('No se pudo iniciar la sesión.');const {error}=await this.client.auth.setSession({access_token:data.session.access_token,refresh_token:data.session.refresh_token});if(error)throw error;}
   async signUp(name,username,password){return this.staff('request_access',{name,username,password});}
   async createEmployee(values){if(!this.isAdmin)throw Error('Solo administración puede crear mecánicos.');return this.staff('create_employee',values);}
+  async resetEmployeePassword(username,password){if(!this.isAdmin)throw Error('Solo administración puede restablecer contraseñas.');return this.staff('reset_password',{username,password});}
   async signOut(){const {error}=await this.client.auth.signOut({scope:'local'});if(error)throw error;}
   async claimAdmin(code){await this.rpc('bennys_claim_admin',{p_code:code});await this.load();}
   async createOrder(order){
