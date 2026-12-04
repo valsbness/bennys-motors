@@ -9,7 +9,7 @@ export class BennysCloud {
   constructor(onChange){
     if(!globalThis.supabase?.createClient)throw Error('No se pudo cargar el cliente de Supabase.');
     this.client=globalThis.supabase.createClient(CLOUD_CONFIG.url,CLOUD_CONFIG.publishableKey,{auth:{storageKey:'bennys-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-    this.initialized=false;this.lastSynced=null;this.onChange=onChange;this.user=null;this.profile=null;this.ready=false;this.loading=false;this.error=null;this.version=0;this.proReady=false;this.expenses=[];this.audit=[];this.inventory=[];this.convenios=[];this.cashClosings=[];this.cashPayments=[];this.clockReady=false;this.clockStatus=null;this.clockSessions=[];this.weeklyClockTop=[];this.weeklyClockHistory=[];this.weeklyClockReady=false;
+    this.initialized=false;this.lastSynced=null;this.onChange=onChange;this.user=null;this.profile=null;this.ready=false;this.loading=false;this.error=null;this.version=0;this.proReady=false;this.expenses=[];this.audit=[];this.inventory=[];this.convenios=[];this.cashClosings=[];this.cashPayments=[];this.clockReady=false;this.clockStatus=null;this.clockSessions=[];this.weeklyClockTop=[];this.weeklyClockHistory=[];this.weeklyClockPayments=[];this.weeklyClockReady=false;
     this.client.auth.onAuthStateChange((event,session)=>{
       if(event==='INITIAL_SESSION'||event==='SIGNED_IN'||event==='SIGNED_OUT'||event==='TOKEN_REFRESHED')setTimeout(()=>this.restore(session),0);
     });
@@ -119,4 +119,6 @@ export class BennysCloud {
   async saveEmployee(profile){return this.rpc('bennys_manage_employee',{p_id:profile.id,p_name:profile.display_name,p_role:profile.role,p_active:profile.active,p_commission:profile.commission,p_iban:profile.iban||''});}
   async updateOwnIban(iban){return this.rpc('bennys_update_own_iban',{p_iban:iban});}
   async setClosingPayment(closingId,employeeId,paid){if(!this.isAdmin)throw Error('Solo administración puede actualizar los pagos.');return this.rpc('bennys_set_closing_payment',{p_closing_id:closingId,p_employee_id:employeeId,p_paid:paid});}
+  async setWeeklyPayment(weekStart,employeeId,paid){if(!this.isAdmin)throw Error('Solo administración puede actualizar los pagos semanales.');return this.rpc('bennys_set_weekly_payment',{p_week_start:weekStart,p_employee_id:employeeId,p_paid:paid});}
+  async deleteWeeklyRecord(weekStart,employeeId){if(!this.isAdmin)throw Error('Solo administración puede eliminar registros semanales.');return this.rpc('bennys_delete_weekly_record',{p_week_start:weekStart,p_employee_id:employeeId});}
 }
