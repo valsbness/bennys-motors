@@ -229,7 +229,7 @@ class BennysCloud {
   constructor(onChange){
     if(!globalThis.supabase?.createClient)throw Error('No se pudo cargar el cliente de Supabase.');
     this.client=globalThis.supabase.createClient(CLOUD_CONFIG.url,CLOUD_CONFIG.publishableKey,{auth:{storageKey:'bennys-auth-v1',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-    this.initialized=false;this.lastSynced=null;this.onChange=onChange;this.user=null;this.profile=null;this.ready=false;this.loading=false;this.error=null;this.version=0;this.proReady=false;this.expenses=[];this.audit=[];this.inventory=[];this.convenios=[];this.cashClosings=[];this.cashPayments=[];this.clockReady=false;this.clockStatus=null;this.clockSessions=[];this.weeklyClockTop=[];this.weeklyClockHistory=[];this.weeklyClockReady=false;
+    this.initialized=false;this.lastSynced=null;this.onChange=onChange;this.user=null;this.profile=null;this.ready=false;this.loading=false;this.error=null;this.version=0;this.proReady=false;this.expenses=[];this.audit=[];this.inventory=[];this.convenios=[];this.cashClosings=[];this.cashPayments=[];this.clockReady=false;this.clockStatus=null;this.clockSessions=[];this.weeklyClockTop=[];this.weeklyClockHistory=[];this.weeklyClockPayments=[];this.weeklyClockReady=false;
     this.client.auth.onAuthStateChange((event,session)=>{
       if(event==='INITIAL_SESSION'||event==='SIGNED_IN'||event==='SIGNED_OUT'||event==='TOKEN_REFRESHED')setTimeout(()=>this.restore(session),0);
     });
@@ -297,7 +297,8 @@ class BennysCloud {
       }catch(error){
         if(error.code!=='PGRST202'&&!/Could not find the function/i.test(error.message||''))throw error;
       }
-      return {clockReady:true,clockStatus:clockStatus||null,clockSessions,weeklyClockTop,weeklyClockHistory,weeklyClockReady};
+      let weeklyClockPayments=[];try{const payments=await this.rpc('bennys_clock_weekly_payment_status');weeklyClockPayments=Array.isArray(payments)?payments:payments?[payments]:[];}catch(error){if(error.code!=='PGRST202'&&!/Could not find the function/i.test(error.message||''))throw error;}
+      return {clockReady:true,clockStatus:clockStatus||null,clockSessions,weeklyClockTop,weeklyClockHistory,weeklyClockPayments,weeklyClockReady};
     }catch(error){
       if(['PGRST202','PGRST205'].includes(error.code)||/Could not find the function|relation .* does not exist/i.test(error.message||''))return {clockReady:false,clockStatus:null,clockSessions:[]};
       throw error;
@@ -339,6 +340,8 @@ class BennysCloud {
   async saveEmployee(profile){return this.rpc('bennys_manage_employee',{p_id:profile.id,p_name:profile.display_name,p_role:profile.role,p_active:profile.active,p_commission:profile.commission,p_iban:profile.iban||''});}
   async updateOwnIban(iban){return this.rpc('bennys_update_own_iban',{p_iban:iban});}
   async setClosingPayment(closingId,employeeId,paid){if(!this.isAdmin)throw Error('Solo administración puede actualizar los pagos.');return this.rpc('bennys_set_closing_payment',{p_closing_id:closingId,p_employee_id:employeeId,p_paid:paid});}
+  async setWeeklyPayment(weekStart,employeeId,paid){if(!this.isAdmin)throw Error('Solo administración puede actualizar los pagos semanales.');return this.rpc('bennys_set_weekly_payment',{p_week_start:weekStart,p_employee_id:employeeId,p_paid:paid});}
+  async deleteWeeklyRecord(weekStart,employeeId){if(!this.isAdmin)throw Error('Solo administración puede eliminar registros semanales.');return this.rpc('bennys_delete_weekly_record',{p_week_start:weekStart,p_employee_id:employeeId});}
 }
 
 
@@ -757,7 +760,7 @@ class ClockPanel{
     const rankingPanel=`<section class="panel clock-ranking"><div class="panel-head"><div><span class="eyebrow">RECONOCIMIENTO DEL EQUIPO</span><h2>Los más fichados de la semana</h2><p>Se actualiza mientras el equipo ficha. El domingo se guarda el resultado y cada lunes comienza una nueva semana.</p></div><span class="clock-ranking-badge">${icon('trophy')} TOP 3</span></div>${rankingMarkup}</section>`;
     const savedWeeks=this.cloud.weeklyClockHistory||[];
     const weekKeys=[...new Set(savedWeeks.map(row=>row.week_start))];
-    const rankingHistory=weekKeys.length?`<section class="panel clock-history"><div class="panel-head"><div><h2>Resultados de semanas anteriores</h2><p>Los tres primeros lugares quedan guardados al comenzar una nueva semana.</p></div></div>${weekKeys.slice(0,8).map(week=>{const rows=savedWeeks.filter(row=>row.week_start===week);return `<div class="clock-week-archive"><h3>Semana del ${dateTime(week+'T12:00:00-05:00')}</h3><div class="clock-podium">${rows.map(row=>`<article class="clock-podium-row rank-${row.rank_position}"><span class="clock-rank-number">${row.rank_position}</span><span class="clock-rank-medal">${row.rank_position===1?'★':row.rank_position===2?'◆':'✦'}</span><div><strong>${esc(row.employee_name||'Trabajador')}</strong><small>${row.rank_position===1?'Primer lugar':row.rank_position===2?'Segundo lugar':'Tercer lugar'}</small></div><b>${duration(Number(row.worked_seconds)||0)}</b></article>`).join('')}</div></div>`}).join('')}</section>`:'';
+    const rankingHistory=weekKeys.length?`<section class="panel clock-history"><div class="panel-head"><div><h2>Resultados de semanas anteriores</h2><p>Los tres primeros lugares quedan guardados al comenzar una nueva semana.</p></div></div><div class="clock-history-scroll">${weekKeys.slice(0,8).map(week=>{const rows=savedWeeks.filter(row=>row.week_start===week);return `<div class="clock-week-archive"><h3>Semana del ${dateTime(week+'T12:00:00-05:00')}</h3><div class="clock-podium">${rows.map(row=>{const paid=(this.cloud.weeklyClockPayments||[]).some(p=>p.week_start===week&&p.employee_id===row.employee_id&&p.paid);return `<article class="clock-podium-row rank-${row.rank_position}"><span class="clock-rank-number">${row.rank_position}</span><span class="clock-rank-medal">${row.rank_position===1?'★':row.rank_position===2?'◆':'✦'}</span><div><strong>${esc(row.employee_name||'Trabajador')}</strong><small>${row.rank_position===1?'Primer lugar':row.rank_position===2?'Segundo lugar':'Tercer lugar'} · ${paid?'Pagado':'Pendiente de pago'}</small></div><b>${duration(Number(row.worked_seconds)||0)}</b>${this.cloud.isAdmin?`<div class="clock-week-actions"><button type="button" class="row-button clock-paid-button ${paid?'is-paid':''}" data-week-paid data-week="${esc(week)}" data-employee="${esc(row.employee_id)}">${paid?'✓ Pagado':'Marcar pagado'}</button><button type="button" class="row-button clock-delete-button" data-week-delete data-week="${esc(row.employee_id)}" data-employee="${esc(row.employee_id)}" aria-label="Eliminar registro de ${esc(row.employee_name||'Trabajador')}">Eliminar</button></div>`:''}</article>`}).join('')}</div></div>`}).join('')}</div></section>`:'';
     const rankingArchive=rankingHistory;
     const sessions=[...(this.cloud.clockSessions||[])].sort((a,b)=>Date.parse(b.started_at)-Date.parse(a.started_at));
     const history=sessions.length?`<section class="panel clock-history"><div class="panel-head"><div><h2>${this.cloud.isAdmin?'Registro de fichajes del equipo':'Mi historial de fichajes'}</h2><p>Entradas, pausas, salidas y tiempo trabajado</p></div><span>${sessions.length} registros</span></div><div class="table-panel"><table><thead><tr>${this.cloud.isAdmin?'<th>Personal</th>':''}<th>Entrada</th><th>Última actividad</th><th>Salida / pausa</th><th>Tiempo trabajado</th><th>Estado</th></tr></thead><tbody>${sessions.slice(0,100).map(row=>`<tr>${this.cloud.isAdmin?`<td><strong>${esc(this.cloud.team.find(p=>p.id===row.employee_id)?.display_name||'Personal')}</strong></td>`:''}<td>${dateTime(row.started_at)}</td><td>${dateTime(row.last_activity_at)}</td><td>${dateTime(row.ended_at||row.paused_at)}</td><td><strong>${duration(this.worked(row))}</strong></td><td><span class="status-pill ${row.status==='paused'?'cancelled':''}">${statusLabel(row.status)}</span></td></tr>`).join('')}</tbody></table></div></section>`:'<div class="cash-empty">Todavía no hay jornadas guardadas.</div>';
@@ -765,8 +768,19 @@ class ClockPanel{
     this.el('clock-start')?.addEventListener('click',()=>this.action('start'));
     this.el('clock-resume')?.addEventListener('click',()=>this.action('resume'));
     this.el('clock-finish')?.addEventListener('click',()=>this.action('finish'));
+    root.querySelectorAll('[data-week-paid]').forEach(button=>button.addEventListener('click',()=>this.setWeeklyPaid(button)));
+    root.querySelectorAll('[data-week-delete]').forEach(button=>button.addEventListener('click',()=>this.deleteWeekly(button)));
     root.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
     this.syncQuick();
+  }
+  async setWeeklyPaid(button){
+    if(!this.cloud?.isAdmin)return;const week=button.dataset.week,employee=button.dataset.employee,paid=!((this.cloud.weeklyClockPayments||[]).some(p=>p.week_start===week&&p.employee_id===employee&&p.paid));button.disabled=true;
+    try{await this.cloud.setWeeklyPayment(week,employee,paid);await this.cloud.load();this.render();this.toast(paid?'Registro semanal marcado como pagado.':'Pago marcado como pendiente.');}
+    catch(error){button.disabled=false;this.toast(this.errorText(error));}
+  }
+  deleteWeekly(button){
+    if(!this.cloud?.isAdmin)return;const week=button.dataset.week,employee=button.dataset.employee,row=(this.cloud.weeklyClockHistory||[]).find(r=>r.week_start===week&&r.employee_id===employee);if(!row)return;
+    this.confirmAction('Eliminar registro semanal',`Se eliminará el registro de <strong>${esc(row.employee_name||'este trabajador')}</strong> de esa semana. Esta acción no se puede deshacer.`,async()=>{await this.cloud.deleteWeeklyRecord(week,employee);await this.cloud.load();this.render();this.toast('Registro semanal eliminado.');},'Eliminar registro');
   }
   syncQuick(){
     let node=this.el('clock-quick-action');
@@ -1146,7 +1160,7 @@ function editEmployee(id){
 }
 
 const homeLayout=new HomeLayout({getCloud:()=>cloud,toast,rerender:()=>management.dashboard()});
-management=new ManagementPanel({layout:homeLayout,getState:()=>state,getCloud:()=>cloud,modal,toast,errorText,confirmAction,exportRows:(name,rows)=>{download(name,'\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');toast('Informe exportado.');}});cashPanel=new CashPanel({getState:()=>state,getCloud:()=>cloud,modal,toast,errorText});clockPanel=new ClockPanel({getCloud:()=>cloud,modal,toast,errorText,navigate:setView});
+management=new ManagementPanel({layout:homeLayout,getState:()=>state,getCloud:()=>cloud,modal,toast,errorText,confirmAction,exportRows:(name,rows)=>{download(name,'\uFEFF'+rows.map(row=>row.map(csvCell).join(';')).join('\r\n'),'text/csv;charset=utf-8');toast('Informe exportado.');}});cashPanel=new CashPanel({getState:()=>state,getCloud:()=>cloud,modal,toast,errorText});clockPanel=new ClockPanel({getCloud:()=>cloud,modal,toast,errorText,confirmAction,navigate:setView});
 for(const id of ['orders-list','price-table','summary-content','finance-content','team-list','clients-list']){const target=$(id);if(target)new MutationObserver(()=>labelTables(target)).observe(target,{childList:true});}
 hydrateIcons();homeLayout.init();$('top-date').textContent=new Intl.DateTimeFormat('es-MX',{day:'numeric',month:'long',year:'numeric'}).format(new Date());
 $('categories').innerHTML=CATEGORIES.map(c=>`<button class="category-button ${c.id==='all'?'active':''}" data-category="${c.id}" aria-pressed="${c.id==='all'}">${icon(c.icon)}${esc(c.label)}</button>`).join('');
