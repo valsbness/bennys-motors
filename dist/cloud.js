@@ -77,7 +77,10 @@ export class BennysCloud {
       }catch(error){
         if(error.code!=='PGRST202'&&!/Could not find the function/i.test(error.message||''))throw error;
       }
-      return {clockReady:true,clockStatus:clockStatus||null,clockSessions,weeklyClockTop,weeklyClockHistory,weeklyClockReady};
+      let weeklyClockPayments=[];
+      try{const payments=await this.rpc('bennys_clock_weekly_payment_status');weeklyClockPayments=Array.isArray(payments)?payments:payments?[payments]:[];}
+      catch(error){if(error.code!=='PGRST202'&&!/Could not find the function/i.test(error.message||''))throw error;}
+      return {clockReady:true,clockStatus:clockStatus||null,clockSessions,weeklyClockTop,weeklyClockHistory,weeklyClockPayments,weeklyClockReady};
     }catch(error){
       if(['PGRST202','PGRST205'].includes(error.code)||/Could not find the function|relation .* does not exist/i.test(error.message||''))return {clockReady:false,clockStatus:null,clockSessions:[]};
       throw error;
