@@ -658,7 +658,7 @@ class CashPanel{
   get closings(){return this.cloud?.cashClosings||[];}
   get team(){return this.cloud?.team||[];}
   monthOrders(){return this.orders.filter(order=>{const date=new Date(order.date);return Number.isFinite(date.getTime())&&date.getFullYear()===this.month.getFullYear()&&date.getMonth()===this.month.getMonth();});}
-  mechanicRows(orders=this.monthOrders()){return mechanicReportMetrics(orders,this.team);}
+  mechanicRows(orders=this.monthOrders()){const activeTeam=this.team.filter(person=>person.role==='employee'&&person.active&&!person.dismissed);const visibleOrders=orders.filter(order=>{const profile=this.team.find(person=>person.id===(order.employeeId||order.employee_id))||this.team.find(person=>person.role==='employee'&&person.display_name===order.mechanic);return !profile||(!profile.dismissed&&profile.active);});return mechanicReportMetrics(visibleOrders,activeTeam);}
   filteredEvents(){return this.events().filter(event=>this.mechanic==='all'||(event.kind==='sale'&&event.actorId===this.mechanic));}
   actor(id){return this.cloud?.team?.find(p=>p.id===id)?.display_name||'Administración';}
   events(){return [
