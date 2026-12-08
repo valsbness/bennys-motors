@@ -205,11 +205,11 @@ function revenueSeries(orders,period,now=new Date()){
 /** Métricas mensuales por mecánico. Usa la comisión guardada en cada venta,
  * para que cambios posteriores en el porcentaje no alteren el historial. */
 function mechanicReportMetrics(orders,team=[]){
-  const employees=team.filter(person=>person.role==='employee');
+  const employees=team.filter(person=>person.active&&!person.dismissed);
   const groups=new Map(employees.map(person=>[person.id,{id:person.id,name:person.display_name||'Mecánico',count:0,total:0,cost:0,gross:0,commission:0,net:0}]));
   for(const order of orders.filter(item=>item.status==='active')){
     const profile=team.find(person=>person.id===(order.employeeId||order.employee_id))
-      ||team.find(person=>person.role==='employee'&&person.display_name===order.mechanic);
+      ||team.find(person=>person.display_name===order.mechanic);
     const id=profile?.id||order.employeeId||order.employee_id||'unassigned';
     if(!groups.has(id))groups.set(id,{id,name:profile?.display_name||order.mechanic||'Sin asignar',count:0,total:0,cost:0,gross:0,commission:0,net:0});
     const row=groups.get(id),totals=order.totals||{};
@@ -658,7 +658,7 @@ class CashPanel{
   get closings(){return this.cloud?.cashClosings||[];}
   get team(){return this.cloud?.team||[];}
   monthOrders(){return this.orders.filter(order=>{const date=new Date(order.date);return Number.isFinite(date.getTime())&&date.getFullYear()===this.month.getFullYear()&&date.getMonth()===this.month.getMonth();});}
-  mechanicRows(orders=this.monthOrders()){const activeTeam=this.team.filter(person=>person.role==='employee'&&person.active&&!person.dismissed);const visibleOrders=orders.filter(order=>{const profile=this.team.find(person=>person.id===(order.employeeId||order.employee_id))||this.team.find(person=>person.role==='employee'&&person.display_name===order.mechanic);return !profile||(!profile.dismissed&&profile.active);});return mechanicReportMetrics(visibleOrders,activeTeam);}
+  mechanicRows(orders=this.monthOrders()){const activeTeam=this.team.filter(person=>person.active&&!person.dismissed);const visibleOrders=orders.filter(order=>{const profile=this.team.find(person=>person.id===(order.employeeId||order.employee_id))||this.team.find(person=>person.role==='employee'&&person.display_name===order.mechanic);return !profile||(!profile.dismissed&&profile.active);});return mechanicReportMetrics(visibleOrders,activeTeam);}
   filteredEvents(){return this.events().filter(event=>this.mechanic==='all'||(event.kind==='sale'&&event.actorId===this.mechanic));}
   actor(id){return this.cloud?.team?.find(p=>p.id===id)?.display_name||'Administración';}
   events(){return [
@@ -696,7 +696,7 @@ class CashPanel{
     const sales=activeOrders.reduce((n,o)=>n+(Number(o.totals?.total)||0),0),purchases=activeExpenses.reduce((n,e)=>n+(Number(e.amount)||0),0);
     const reportRows=this.mechanicRows(activeOrders),shown=this.mechanic==='all'?reportRows:reportRows.filter(person=>person.id===this.mechanic);
     const reportTotals=shown.reduce((sum,person)=>{for(const key of ['count','total','cost','gross','commission','net'])sum[key]=(sum[key]||0)+(Number(person[key])||0);return sum;},{});
-    const mechanicOptions='<option value="all">Todo el equipo</option>'+this.team.filter(person=>person.role==='employee'&&!person.dismissed&&person.active).sort((a,b)=>a.display_name.localeCompare(b.display_name,'es')).map(person=>'<option value="'+esc(person.id)+'" '+(this.mechanic===person.id?'selected':'')+'>'+esc(person.display_name)+'</option>').join('');
+    const mechanicOptions='<option value="all">Todo el equipo</option>'+this.team.filter(person=>person.active&&!person.dismissed).sort((a,b)=>a.display_name.localeCompare(b.display_name,'es')).map(person=>'<option value="'+esc(person.id)+'" '+(this.mechanic===person.id?'selected':'')+'>'+esc(person.display_name)+'</option>').join('');
     const report=shown.length?'<div class="table-panel cash-team-table"><table><thead><tr><th>Mecánico</th><th>Servicios</th><th>Ventas</th><th>Costo de piezas</th><th>Margen bruto</th><th>Comisión generada</th><th>Ganancia del taller</th></tr></thead><tbody>'+shown.map(person=>'<tr><td><strong>'+esc(person.name)+'</strong></td><td>'+person.count+'</td><td>'+money(person.total)+'</td><td>'+money(person.cost)+'</td><td>'+money(person.gross)+'</td><td class="margin-price"><strong>'+money(person.commission)+'</strong></td><td>'+money(person.net)+'</td></tr>').join('')+(this.mechanic==='all'?'<tr class="cash-team-total"><td><strong>TOTAL DEL EQUIPO</strong></td><td>'+reportTotals.count+'</td><td>'+money(reportTotals.total)+'</td><td>'+money(reportTotals.cost)+'</td><td>'+money(reportTotals.gross)+'</td><td>'+money(reportTotals.commission)+'</td><td>'+money(reportTotals.net)+'</td></tr>':'')+'</tbody></table></div>':'<div class="cash-empty">Todavía no hay ventas en este período. Las ventas anteriores están guardadas en el historial de cierres.</div>';
     const first=new Date(this.month.getFullYear(),this.month.getMonth(),1),offset=(first.getDay()+6)%7,days=new Date(this.month.getFullYear(),this.month.getMonth()+1,0).getDate();
     const cells=Array.from({length:offset},()=>'<span class="cash-day blank"></span>');
