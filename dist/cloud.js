@@ -44,10 +44,10 @@ export class BennysCloud {
       if(version!==this.version||userId!==this.user?.id)return;
       this.profile=profile;this.error=null;
       if(!profile.active){this.ready=false;this.hasAdmin=await this.rpc('bennys_has_admin');if(version!==this.version||userId!==this.user?.id)return;this.loading=false;this.onChange({kind:'pending'});return;}
-      const [services,orders,team,pro,clock,inventory,convenios]=await Promise.all([this.pages('bennys_services','id'),this.pages('bennys_orders','created_at'),profile.role==='admin'?this.pages('bennys_profiles','created_at'):Promise.resolve([]),this.loadPro(profile),this.loadClock(profile),this.pages('bennys_inventory','service_id').catch(()=>[]),this.pages('bennys_discounts','discount').catch(()=>[])]);
+      const [services,orders,team,pro,clock,inventory,convenios,dismissals]=await Promise.all([this.pages('bennys_services','id'),this.pages('bennys_orders','created_at'),profile.role==='admin'?this.pages('bennys_profiles','created_at'):Promise.resolve([]),this.loadPro(profile),this.loadClock(profile),this.pages('bennys_inventory','service_id').catch(()=>[]),this.pages('bennys_discounts','discount').catch(()=>[]),profile.role==='admin'?this.pages('bennys_employee_dismissals','dismissed_at').catch(()=>[]):Promise.resolve([])]);
       if(version!==this.version||userId!==this.user?.id)return;
       if(services.length!==23)throw Error('El tarifario del taller está incompleto.');
-      this.ready=true;this.loading=false;this.lastSynced=new Date();this.team=team;this.inventory=inventory;this.convenios=convenios;Object.assign(this,pro,clock);this.onChange({kind:'data',profile,services,orders:orders.map(orderPayload),team,inventory,convenios,userId});
+      this.ready=true;this.loading=false;this.lastSynced=new Date();this.team=team.map(person=>({...person,dismissed:dismissals.some(row=>row.employee_id===person.id)}));this.inventory=inventory;this.convenios=convenios;Object.assign(this,pro,clock);this.onChange({kind:'data',profile,services,orders:orders.map(orderPayload),team,inventory,convenios,userId});
     }catch(error){
       if(version!==this.version||userId!==this.user?.id)return;
       this.ready=false;this.loading=false;this.error=error;this.onChange({kind:'error',error});
@@ -120,6 +120,8 @@ export class BennysCloud {
   async saveDiscount(row){if(!this.isAdmin)throw Error('Solo Dirección puede administrar descuentos.');return this.rpc('bennys_save_discount',{p_id:row.id,p_discount:row.discount,p_visible:row.visible});}
   async deleteDiscount(id){if(!this.isAdmin)throw Error('Solo Dirección puede administrar descuentos.');return this.rpc('bennys_delete_discount',{p_id:id});}
   async saveEmployee(profile){return this.rpc('bennys_manage_employee',{p_id:profile.id,p_name:profile.display_name,p_role:profile.role,p_active:profile.active,p_commission:profile.commission,p_iban:profile.iban||''});}
+  async dismissEmployee(id){if(!this.isAdmin)throw Error('Solo administración puede registrar despidos.');return this.rpc('bennys_dismiss_employee',{p_employee_id:id});}
+  async rehireEmployee(id){if(!this.isAdmin)throw Error('Solo administración puede reincorporar mecánicos.');return this.rpc('bennys_rehire_employee',{p_employee_id:id});}
   async updateOwnIban(iban){return this.rpc('bennys_update_own_iban',{p_iban:iban});}
   async setClosingPayment(closingId,employeeId,paid){if(!this.isAdmin)throw Error('Solo administración puede actualizar los pagos.');return this.rpc('bennys_set_closing_payment',{p_closing_id:closingId,p_employee_id:employeeId,p_paid:paid});}
   async setWeeklyPayment(weekStart,employeeId,paid){if(!this.isAdmin)throw Error('Solo administración puede actualizar los pagos semanales.');return this.rpc('bennys_set_weekly_payment',{p_week_start:weekStart,p_employee_id:employeeId,p_paid:paid});}
