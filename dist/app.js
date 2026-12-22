@@ -74,8 +74,9 @@ function applyHabitualDiscount(name){
 }
 function renderClientPicker(){
   const clients=frequentClients(state.orders),query=clientKey(state.draft.client);
-  $('client-names').innerHTML=clients.map(c=>`<option value="${esc(c.name)}">${c.visits} ${c.visits===1?'visita':'visitas'}</option>`).join('');
-  const matches=clients.filter(c=>!query||c.key.includes(query)).slice(0,5);
+  const matches=clients.filter(c=>!query||c.key.includes(query)).slice(0,7);
+  const suggestions=$('client-suggestions');
+  suggestions.innerHTML=matches.length?`<div class="client-suggestions-head">${query?'Coincidencias':'Clientes recientes'}</div>${matches.map(c=>`<button type="button" class="client-suggestion" data-client="${esc(c.key)}"><span class="client-suggestion-icon">${esc(c.name.trim().charAt(0).toUpperCase())}</span><span class="client-suggestion-copy"><strong>${esc(c.name)}</strong><small>${c.visits} ${c.visits===1?'visita':'visitas'}</small></span><span class="client-suggestion-arrow">↗</span></button>`).join('')}`:`<div class="client-suggestions-empty">${clients.length?'No hay coincidencias. Puedes registrar un nombre nuevo.':'Los clientes aparecerán aquí al registrar servicios.'}</div>`;
   $('frequent-client-picker').innerHTML=matches.length?matches.map(c=>`<button type="button" class="client-chip" data-client="${esc(c.key)}" aria-label="Seleccionar a ${esc(c.name)}"><span>${esc(c.name)}</span><small>${c.visits} ${c.visits===1?'visita':'visitas'}</small></button>`).join(''):`<p class="clients-hint">${clients.length?'No hay coincidencias. Puedes registrar un nombre nuevo.':'Los clientes aparecerán aquí al registrar servicios.'}</p>`;
 }
 function renderClients(){
@@ -87,7 +88,7 @@ function renderClients(){
 function openClientHistory(key){const client=frequentClients(state.orders).find(c=>c.key===key);if(!client)return;const orders=state.orders.filter(o=>clientKey(o.client)===key).sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));modal(esc(client.name),`<div class="summary-row"><span>Visitas cobradas</span><strong>${client.visits}</strong></div><div class="summary-row"><span>Total en servicios</span><strong>${euro(client.total)}</strong></div><div class="table-panel" style="margin-top:18px"><table><thead><tr><th>Venta / Fecha</th><th>Servicios</th><th>Total</th><th>Estado</th></tr></thead><tbody>${orders.map(o=>`<tr><td>${esc(o.folio)}<small>${shortDate(o.date)}</small></td><td>${esc(o.items.map(i=>`${i.qty} × ${i.name}`).join(', '))}</td><td>${euro(o.totals.total)}</td><td>${o.status==='active'?'Cobrado':'Anulado'}</td></tr>`).join('')}</tbody></table></div>`,`<button class="button secondary" data-close>Cerrar</button>`);}
 function selectClient(key){
   const client=frequentClients(state.orders).find(c=>c.key===key);if(!client)return;
-  state.draft.client=client.name;const applied=applyHabitualDiscount(client.name);persist();renderDraftFields();renderClientPicker();renderOrder();
+  state.draft.client=client.name;const applied=applyHabitualDiscount(client.name);persist();renderDraftFields();renderClientPicker();$('client-suggestions').hidden=true;renderOrder();
   if(currentView!=='calculator')setView('calculator');$('client').focus({preventScroll:true});
   if(applied)toast(`Descuento habitual del ${state.draft.discount}% aplicado automáticamente.`);
 }
@@ -286,7 +287,10 @@ document.querySelectorAll('[data-view]').forEach(button=>button.onclick=()=>setV
 $('services-grid').onclick=e=>{const button=e.target.closest('[data-add]');if(button)add(button.dataset.add);};
 $('categories').onclick=e=>{const button=e.target.closest('[data-category]');if(!button)return;category=button.dataset.category;document.querySelectorAll('[data-category]').forEach(c=>{c.classList.toggle('active',c===button);c.setAttribute('aria-pressed',String(c===button));});renderServices();$('services-grid').classList.remove('stagger');void $('services-grid').offsetWidth;$('services-grid').classList.add('stagger');};
 $('service-search').oninput=renderServices;
-for(const [id,key] of Object.entries({'client':'client'}))$(id).oninput=e=>{state.draft[key]=e.target.value;const exact=frequentClients(state.orders).find(c=>c.key===clientKey(e.target.value));if(exact&&applyHabitualDiscount(exact.name)){persist();renderOrder();}else persist();renderClientPicker();};
+for(const [id,key] of Object.entries({'client':'client'}))$(id).oninput=e=>{state.draft[key]=e.target.value;const exact=frequentClients(state.orders).find(c=>c.key===clientKey(e.target.value));if(exact&&applyHabitualDiscount(exact.name)){persist();renderOrder();}else persist();renderClientPicker();$('client-suggestions').hidden=false;};
+$('client').onfocus=()=>{renderClientPicker();$('client-suggestions').hidden=false;};
+$('client').onblur=()=>{setTimeout(()=>$('client-suggestions').hidden=true,140);};
+$('client-suggestions').onpointerdown=e=>{if(e.target.closest('[data-client]'))e.preventDefault();};
 for(const key of ['discount','commission']){$(key).oninput=e=>{if(key==='discount'&&state.draft.convenioId)return;if(key==='commission'&&cloud?.user&&!cloud.isAdmin){e.target.value=state.draft.commission;return;}const value=Number(e.target.value);state.draft[key]=Math.max(0,Math.min(100,Number.isFinite(value)?value:0));persist();renderOrder();};$(key).onblur=()=>$(key).value=state.draft[key];}
 $('order-items').onclick=e=>{const remove=e.target.closest('[data-remove]'),quantity=e.target.closest('[data-qty]');if(remove)state.draft.items=state.draft.items.filter(i=>i.id!==remove.dataset.remove);else if(quantity){const item=state.draft.items.find(i=>i.id===quantity.dataset.qty);if(!item)return;const value=item.qty+Number(quantity.dataset.delta);if(value<1)state.draft.items=state.draft.items.filter(i=>i.id!==item.id);else item.qty=Math.min(item.exclusive?1:999,value);}else return;persist();refresh();};
 $('order-items').onchange=e=>{const input=e.target.closest('[data-quantity]');if(!input)return;const item=state.draft.items.find(i=>i.id===input.dataset.quantity),value=Number(input.value);if(!item)return;if(!Number.isInteger(value)||value<1||value>999){toast('La cantidad debe ser un entero entre 1 y 999.');renderOrder();return;}item.qty=item.exclusive?1:value;persist();refresh();};
