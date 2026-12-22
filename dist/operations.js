@@ -41,7 +41,7 @@ export function revenueSeries(orders,period,now=new Date()){
 /** Métricas mensuales por mecánico. Usa la comisión guardada en cada venta,
  * para que cambios posteriores en el porcentaje no alteren el historial. */
 export function mechanicReportMetrics(orders,team=[]){
-  const employees=team.filter(person=>person.active&&!person.dismissed);
+  const employees=team.filter(person=>person.active!==false&&!person.dismissed);
   const groups=new Map(employees.map(person=>[person.id,{id:person.id,name:person.display_name||'Mecánico',count:0,total:0,cost:0,gross:0,commission:0,net:0}]));
   for(const order of orders.filter(item=>item.status==='active')){
     const profile=team.find(person=>person.id===(order.employeeId||order.employee_id))
